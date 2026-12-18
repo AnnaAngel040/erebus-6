@@ -317,8 +317,7 @@ function App() {
               　Reduce motion and flashing
             </label>
             <p>
-              Drag to look. WASD to move. F leans in. Drag knobs or scroll over
-              them. H gives a hint. V opens the other deck’s camera. Hold T to
+              Drag to look. WASD to move. Drag or scroll over dials. Hold T to
               speak after line repair. Voice passes through the room server
               without recording. Enter opens text. Both decks stay live.
             </p>

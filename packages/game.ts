@@ -3,6 +3,14 @@ export type Deck = "A" | "B";
 export const other = (d: Deck): Deck => (d === "A" ? "B" : "A");
 export const request = z.object({
   op: z.enum([
+    "cord",
+    "next",
+    "board",
+    "drift",
+    "scan",
+    "beam",
+    "steer",
+    "wave",
     "host",
     "join",
     "resume",
@@ -52,6 +60,18 @@ export const diff = (a: number, b: number) => wrap(a - b + 180) - 180;
 export function initial(code: string) {
   const seed = Array.from(code).reduce((a, c) => a * 31 + c.charCodeAt(0), 0);
   return {
+    cord: { A: false, B: false },
+    page: 0,
+    read: { A: false, B: false },
+    wake: 0,
+    board: { A: false, B: false },
+    shared: 0,
+    leg: 0,
+    drift: 0,
+    scan: 0,
+    beam: 0,
+    crash: 0,
+    wave: { A: 0, B: 0 },
     code,
     rev: 0,
     online: { A: false, B: false },
@@ -138,7 +158,49 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     g.ready.B
   )
     g.start = t;
-  if (!g.start || t - g.start < INTRO) return;
+  if (!g.start) return;
+  if (!g.wake) {
+    if (op === "next" && v === g.page) {
+      g.read[d] = true;
+      if (g.read.A && g.read.B) {
+        g.page++;
+        g.read = { A: false, B: false };
+        if (g.page === 5) g.wake = t;
+      }
+    }
+    return;
+  }
+  if (op === "board" && g.chart && t >= g.chart && !g.shared) {
+    g.board[d] = true;
+    if (g.board.A && g.board.B) {
+      g.shared = t;
+      g.pose = { A: [-1.1, 1.1, 0], B: [1.1, 1.1, 0] };
+    }
+  }
+  if (g.shared && g.leg < 3) {
+    if (op === "wave") g.wave[d] = t;
+    if (b && op === "drift" && !g.drift) g.drift = t;
+    if (!b && op === "scan" && g.drift && t - g.drift > 1200) g.scan = t;
+    if (b && op === "beam" && g.drift) {
+      if (g.beam && t - g.beam < 2400) {
+        g.crash = t;
+        g.scan = g.beam = g.drift = 0;
+      } else g.beam = t;
+    }
+    if (
+      b &&
+      op === "steer" &&
+      v !== undefined &&
+      v < 3 &&
+      g.scan &&
+      g.beam &&
+      g.online.A
+    ) {
+      if (v === route(g).safe) g.leg++;
+      else g.crash = t;
+      g.drift = g.scan = g.beam = 0;
+    }
+  }
   if (op === "pose" && a.pose && (!b || g.awake)) g.pose[d] = a.pose;
   if (op === "knock" && !g.comms) {
     if (b && t - g.knock > 2250) g.knock = t;
@@ -167,7 +229,8 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     v <= 100
   )
     g.trim[d] = v;
-  if (op === "jack" && g.clear && !g.comms && v && v <= 3) {
+  if (op === "cord" && g.clear && g.pose[d][0] < -2.1) g.cord[d] = true;
+  if (op === "jack" && g.cord[d] && g.clear && !g.comms && v && v <= 3) {
     g.jack[d] = v;
     if (g.jack.A === g.good && g.jack.B === g.good) {
       g.comms = t;
@@ -189,4 +252,10 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
       g.chart = t + 2500;
     } else g.miss = t;
   }
+}
+
+export function route(g: Game) {
+  const safe = (g.axis + g.leg * (1 + (g.offset % 2))) % 3;
+  const bird = (safe + 1 + ((g.trunk + g.leg) % 2)) % 3;
+  return { safe, bird, rock: 3 - safe - bird };
 }

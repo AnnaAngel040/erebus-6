@@ -63,14 +63,19 @@ try {
   await b.getByText("I'm ready").click();
   await a.getByText("Begin expedition").click();
 
-  await b.waitForTimeout(7000);
+  await b.locator(".cinema").waitFor();
   await snap(b, "opening");
-  await a.waitForTimeout(22800);
+  for (let i = 0; i < 5; i++) {
+    await a.locator(".cinema button:enabled").click();
+    await b.locator(".cinema button:enabled").click();
+    await a.waitForTimeout(950);
+  }
+  await a.waitForTimeout(4400);
   await snap(a, "wide");
   await snap(b, "bwide");
   await b.keyboard.press("Space");
-  await a.keyboard.press("f");
-  await b.keyboard.press("f");
+  await a.mouse.click(502, 323, { button: "right" });
+  await b.mouse.click(502, 323, { button: "right" });
   await a.waitForTimeout(1200);
   await snap(a, "focus");
   await snap(b, "bfocus");
@@ -106,6 +111,16 @@ try {
   await drag(b, 282, 267, 35);
   await wait(() => state.clear, "flow 2");
   await snap(b, "patch");
+  for (const p of [a, b]) {
+    await p.keyboard.down("a");
+    await wait(() => state.pose[p === a ? "A" : "B"][0] < -2.4, "walk");
+    await p.keyboard.up("a");
+    await p.waitForTimeout(400);
+    await p.keyboard.press("e");
+    await wait(() => state.cord[p === a ? "A" : "B"], "lead");
+    await p.mouse.click(510, 320, { button: "right" });
+    await p.waitForTimeout(700);
+  }
   for (const p of [a, b]) await point(p, 697 + 40 * (state.good - 1), 347);
   await wait(() => state.comms, "line");
   await a.keyboard.down("t");
@@ -174,6 +189,11 @@ try {
   }
   await a.waitForTimeout(1200);
   await snap(a, "map");
+  for (const p of [a, b]) await p.locator(".chart button").click();
+  await a.waitForTimeout(1600);
+  await a.keyboard.press("Space");
+  await snap(b, "together");
+  await snap(a, "partner");
   console.log("Both operators reached Sentinel’s Gate");
 } finally {
   await browser.close();

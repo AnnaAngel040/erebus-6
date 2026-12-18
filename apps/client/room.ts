@@ -1,3 +1,5 @@
+import { partner } from "./Camera";
+import { route } from "../../packages/game";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -227,7 +229,6 @@ export function build(scene: T.Scene, deck: Deck) {
   }
   // Welded hull, ribbing, drains and decking
   for (let i = -4; i <= 4; i++) {
-    box(i * 0.92, 1.65, -2.54, 0.915, 3.3, 0.14, B ? dark : "#a6a490");
     box(i * 0.92, 1.65, 3.54, 0.915, 3.3, 0.14, dark);
     box(i * 0.92, 3.29, 0.5, 0.91, 0.12, 6, steel);
     for (let j = -2; j <= 3; j++) {
@@ -235,8 +236,6 @@ export function build(scene: T.Scene, deck: Deck) {
       for (let k = 0; k < 6; k++)
         box(i * 0.92, 0.001, j - 0.4 + k * 0.15, 0.84, 0.004, 0.014, black);
     }
-    for (let j = 0; j < 7; j++)
-      cyl(i * 0.92 - 0.417, 0.2 + j * 0.48, -2.453, 0.018, 0.04, dark, "z");
   }
   for (const sign of [-1, 1]) {
     box(sign * 4, 1.65, 0.5, 0.16, 3.3, 6, steel);
@@ -274,17 +273,225 @@ export function build(scene: T.Scene, deck: Deck) {
     box(x + 0.25, 1.22, 2.63, 0.04, 0.28, 0.08, steel);
   }
 
-  // Back wall behind the practical console. Swap the lighting plate on transfer.
-  const loader = new T.TextureLoader();
-  function load(name: string) {
-    const m = loader.load("/" + name + ".webp");
-    m.colorSpace = T.SRGBColorSpace;
-    return m;
+  box(-3.07, 0.91, -0.83, 0.77, 1.82, 0.44, "#506260", 0.036);
+  box(-3.07, 1.25, -0.6, 0.66, 0.94, 0.06, black, 0.025);
+  plate("SPARE LEADS", -3.07, 1.61, -0.555, 0.57, 0.089, "#cca95f", "#181919");
+  const lead = put(
+    new T.TorusGeometry(0.185, 0.026, 12, 42),
+    gold,
+    -3.07,
+    1.26,
+    -0.51,
+    0,
+    0,
+    0,
+    true,
+  );
+  hit("cord", -3.07, 1.26, -0.46, 0.69, 0.87);
+  const crew = partner(root, deck);
+  scene.background = new T.Color("#899fa7");
+  box(0, 0.52, -2.51, 8, 1.04, 0.19, steel);
+  box(0, 2.96, -2.51, 8, 0.74, 0.2, dark);
+  for (let j = -3; j <= 3; j++) {
+    const x = j * 1.12;
+    box(x, 1.81, -2.5, 0.09, 1.65, 0.23, black, 0.015);
+    for (const y of [1.05, 2.57])
+      box(x, y, -2.39, 1.13, 0.083, 0.2, steel, 0.014);
+    for (let k = 0; k < 5; k++)
+      cyl(x, 1.19 + k * 0.31, -2.379, 0.012, 0.024, steel, "z");
   }
-  const hot = load(B ? "engine" : "bridge"),
-    cold = B ? hot : load("cold");
-  const view = new T.MeshBasicMaterial({ map: hot });
-  put(new T.PlaneGeometry(7.78, 4.376), view, 0, 1.17, -2.05);
+  for (const x of [-3.71, 3.71]) box(x, 1.8, -2.5, 0.63, 1.6, 0.2, steel);
+  const shutter = box(0, 1.8, -2.68, 7.9, 1.7, 0.14, dark, 0, 0, true);
+  const sea = put(
+    new T.PlaneGeometry(150, 140),
+    new T.MeshStandardMaterial({ color: "#214552", roughness: 0.28 }),
+    0,
+    -1,
+    -28,
+    -Math.PI / 2,
+    0,
+    0,
+    true,
+  );
+  const ice = new T.Group();
+  root.add(ice);
+  for (let j = 0; j < 68; j++) {
+    const rock = new T.Mesh(
+      new T.DodecahedronGeometry(1),
+      mat(j % 3 ? "#a8c5cd" : "#819fa9"),
+    );
+    rock.position.set((j % 2 ? 1 : -1) * (8 + rnd() * 12), 0, -8 - rnd() * 50);
+    rock.scale.set(4 + rnd() * 4, 4 + rnd() * 13, 5);
+    ice.add(rock);
+  }
+  const marsh = new T.Group();
+  root.add(marsh);
+  for (let j = 0; j < 720; j++) {
+    const x = (j % 2 ? 1 : -1) * (4 + rnd() * 12),
+      z = -4 - rnd() * 38;
+    put(
+      new T.ConeGeometry(0.048, 0.9 + rnd(), 4),
+      "#776c46",
+      x,
+      -0.54,
+      z,
+      0,
+      0,
+      rnd() - 0.5,
+    );
+  }
+  const snowGeo = new T.BufferGeometry();
+  snowGeo.setAttribute(
+    "position",
+    new T.Float32BufferAttribute(
+      Array.from({ length: 1800 }, (_, i) =>
+        i % 3 === 0
+          ? rnd() * 28 - 14
+          : i % 3 === 1
+            ? rnd() * 18 - 4
+            : -3 - rnd() * 19,
+      ),
+      3,
+    ),
+  );
+  const snow = new T.Points(
+    snowGeo,
+    new T.PointsMaterial({ color: "#e5f8ff", size: 0.033 }),
+  );
+  root.add(snow);
+  const lampLine = [lit("#ffb14c"), lit("#ef391f"), lit("#5ef2a4")];
+  for (let j = 0; j < 48; j++) {
+    const x = -3.55 + j * 0.15,
+      y = 2.87 - 0.22 * Math.abs(Math.cos(x * 1.48));
+    ball(x, y, -2.28, 0.026, lampLine[j % 3]);
+    box(x, y + 0.035, -2.28, 0.02, 0.062, 0.021, black);
+  }
+  for (let k = 0; k < 8; k++)
+    put(
+      new T.ConeGeometry(0.54 - k * 0.056, 0.62, 15),
+      "#194632",
+      3,
+      0.46 + k * 0.22,
+      -1.5,
+    );
+  for (let j = 0; j < 55; j++) {
+    const r = 0.51 - j * 0.008;
+    ball(
+      3 + r * Math.cos(j),
+      0.32 + j * 0.03,
+      -1.5 + r * Math.sin(j),
+      0.032,
+      lampLine[j % 3],
+    );
+  }
+
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const x = side * (4.7 + i * 1.55),
+        z = -7 - i * 4;
+      oval(marsh, x, 0.12, z, 0.27, 0.65, 0.21, "#403d36");
+      oval(marsh, x, 0.88, z, 0.145, 0.2, 0.15, "#52453b");
+      for (const sign of [-1, 1]) {
+        oval(marsh, x + 0.29 * sign, 0.08, z, 0.07, 0.54, 0.075, "#403d36");
+        oval(marsh, x + 0.13 * sign, -0.66, z, 0.108, 0.48, 0.109, "#403d36");
+      }
+    }
+  }
+  const sunLight = new T.DirectionalLight(0xcbe7fa, 1.65);
+  sunLight.position.set(3, 6, -5);
+  root.add(sunLight);
+  const guide = canvas(710, 430);
+  guide.fillStyle = "#d6bf87";
+  guide.fillRect(0, 0, 710, 430);
+  guide.strokeStyle = "#918874";
+  for (let i = 0; i < 7; i++) {
+    guide.beginPath();
+    guide.moveTo(0, 62 + i * 60);
+    guide.lineTo(710, 62 + i * 60);
+    guide.stroke();
+  }
+  guide.font = 'italic 47px "Segoe Print",cursive';
+  guide.fillStyle = "#232e46";
+  [
+    "Lost north?   —  J.",
+    "Ask B for both sights.",
+    "Moon minus 180°",
+    "Add Sun, halve the sum.",
+    "Set COURSE, pull LOCK.",
+    "240° + 80° → 70°",
+  ].forEach((l, i) => guide.fillText(l, 32, 55 + i * 60, 650));
+  put(
+    new T.PlaneGeometry(0.38, 0.231),
+    new T.MeshBasicMaterial({ map: tex(guide) }),
+    0.706,
+    1.47,
+    -0.55,
+    0,
+    0,
+    -0.066,
+  );
+  hit("note", 0.706, 1.47, -0.53, 0.39, 0.24);
+  for (const side of [-1, 1]) {
+    const x = side * 2.11;
+    box(x, 0.64, -0.92, 1.05, 1.28, 0.57, dark, 0.025);
+    plate(
+      side < 0 ? "01    THERMAL" : "02    HELM",
+      x,
+      1.18,
+      -0.62,
+      0.86,
+      0.108,
+    );
+    for (const [i, name] of (side < 0
+      ? ["SCAN", "LOG"]
+      : ["DRIFT", "BEAM"]
+    ).entries()) {
+      const xx = x - 0.22 + i * 0.44;
+      plate(name, xx, 1.026, -0.62, 0.34, 0.081);
+      cyl(xx, 0.918, -0.58, 0.059, 0.125, side < 0 ? steel : rust, "z");
+      hit(name.toLowerCase(), xx, 0.978, -0.49, 0.36, 0.27);
+    }
+    if (side > 0)
+      for (let i = 0; i < 3; i++) {
+        const xx = x + (i - 1) * 0.32;
+        plate(["PORT", "AHEAD", "STBD"][i], xx, 0.75, -0.62, 0.29, 0.072);
+        box(xx, 0.65, -0.56, 0.08, 0.12, 0.17, gold, 0.015);
+        hit("lane" + i, xx, 0.7, -0.46, 0.29, 0.23);
+      }
+  }
+  const bird = new T.Group(),
+    stone = new T.Group();
+  root.add(bird, stone);
+  function oval(
+    parent: T.Group,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    m: string,
+  ) {
+    const o = new T.Mesh(new T.SphereGeometry(1, 18, 14), mat(m));
+    o.position.set(x, y, z);
+    o.scale.set(w, h, d);
+    parent.add(o);
+  }
+  oval(bird, 0, 1.2, 0, 0.53, 1.14, 0.46, black);
+  oval(bird, 0, 1.19, 0.17, 0.42, 0.95, 0.35, cream);
+  oval(bird, 0, 2.22, 0, 0.33, 0.35, 0.32, black);
+  oval(bird, 0, 2.18, 0.31, 0.1, 0.078, 0.34, gold);
+  for (const s of [-1, 1])
+    oval(bird, s * 0.5, 1.28, 0, 0.105, 0.64, 0.17, black);
+  oval(stone, 0, 0, 0, 1.35, 0.68, 0.85, dark);
+  const flood = new T.PointLight(0xffe4ac, 0, 16);
+  root.add(flood);
+  for (let j = 0; j < 4; j++) {
+    const x = j * 1.12 - 1.67;
+    box(x, 0.245, -4.86, 0.039, 1.6, 0.04, steel);
+  }
+  cyl(0, 1.01, -4.86, 0.032, 5.85, steel, "x");
+
   // Console body, chart table and vibration mounts
   const graphite = "#283234",
     rim = "#151b1c",
@@ -612,19 +819,41 @@ export function build(scene: T.Scene, deck: Deck) {
   function frame(g: Game, t: number, reduced: boolean) {
     const nav = g.reveal && t >= g.reveal,
       warm = !B && !g.fan;
-    view.map = warm ? hot : cold;
-    const transfer =
-      reduced || !g.fan || B ? 1 : Math.min(1, 0.08 + (t - g.fan) / 1550);
-    view.color.setScalar(transfer);
-    if (!reduced && t - g.fan < 1600)
-      view.color.multiplyScalar(0.94 + 0.06 * Math.sin(t * 0.048));
 
+    crew(g, t);
+    lead.visible = !g.cord[deck];
+    shutter.visible = B && !g.shared;
+    ice.visible = !g.shared;
+    sea.position.y = -1 + 0.06 * Math.sin(t * 0.001);
+    snow.position.y = reduced ? 0 : (-t * 0.001) % 7;
+    lampLine.forEach((m, i) =>
+      m.color.set(warm ? ["#ffb14c", "#ef391f", "#5ef2a4"][i] : "#202321"),
+    );
+    const path = route(g),
+      litNow = !!g.shared && t - g.beam < 1700;
+    bird.visible = !!g.shared && g.leg < 3;
+    stone.visible = bird.visible && litNow;
+    marsh.visible = !!g.shared;
+    marsh.position.z = g.leg * 3;
+
+    bird.position.set(
+      (path.bird - 1) * 3,
+      -1,
+      -10 + (t - g.crash < 1400 ? 5 : 0),
+    );
+    stone.position.set((path.rock - 1) * 3, -1, -8);
+    flood.position.set(0, 2, -7);
+    flood.intensity = litNow ? 130 : 0;
     const pulse = reduced ? 0.4 : 0.5 + 0.5 * Math.sin(t * 0.003);
     main.color.set(warm ? 0xffbb79 : 0x91bcda);
     main.intensity = warm ? 3.6 : 2.35;
     alarm.intensity = (B || !warm ? 1.6 : 0.33) * (1 + pulse);
     redGlow.material.opacity = g.comms ? 0.1 : pulse * 0.85;
-    fog.density = B && !g.clear ? 0.18 * (1 - g.purge / 100) : 0.029;
+    fog.density = g.shared
+      ? 0.083
+      : B && !g.clear
+        ? 0.17 * (1 - g.purge / 100)
+        : 0.034;
     const m = g.trim[deck];
     intake.pointer.rotation.z = (50 - m) * 0.0455;
     intake.band.rotation.z = (50 - target(g, deck)) * 0.0455;
@@ -752,8 +981,9 @@ export function build(scene: T.Scene, deck: Deck) {
     frame,
     dispose() {
       scene.remove(root);
-      hot.dispose();
-      cold.dispose();
+      snowGeo.dispose();
+      snow.material.dispose();
+
       root.traverse((m) => {
         if (m instanceof T.Mesh || m instanceof T.Sprite) {
           m.geometry.dispose();

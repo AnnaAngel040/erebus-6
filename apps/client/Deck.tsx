@@ -20,9 +20,9 @@ function Controls(props: Props) {
       room = build(scene, deck),
       keys = new Set<string>();
     let yaw = 0,
-      pitch = 0.036,
+      pitch = -0.1,
       x = 0,
-      z = 1.4,
+      z = 1.02,
       down = false,
       drag = false,
       held = "",
@@ -30,6 +30,7 @@ function Controls(props: Props) {
       last = 0,
       px = 0,
       py = 0;
+    let joined = false;
     let sent = "",
       sentAt = 0,
       wasDown = false;
@@ -113,8 +114,13 @@ function Controls(props: Props) {
       if (latest.current.paused || e.target instanceof HTMLInputElement) return;
       keys.add(e.code);
       if (e.repeat) return;
-      if (e.code === "KeyF") focus();
+
       if (e.code === "KeyE") {
+        const g = useWire.getState();
+        if (g.game?.clear && !g.game.cord[g.deck]) {
+          latest.current.onUse("cord");
+          return;
+        }
         if (over === "meter") focus();
         else if (over) latest.current.onUse(over);
       }
@@ -152,6 +158,13 @@ function Controls(props: Props) {
         p = latest.current,
         slow = p.reduced,
         downB = deck === "B" && !g.awake;
+      if (g.shared && !joined) {
+        joined = true;
+        x = deck === "A" ? -1.1 : 1.1;
+        z = 1.1;
+        yaw = deck === "A" ? -1.28 : 1.28;
+        pitch = -0.12;
+      }
       if (wasDown && !downB) {
         focus();
         release();
@@ -162,6 +175,10 @@ function Controls(props: Props) {
       const v = Math.min(0.08, dt) * (downB ? 0 : 1.9),
         side = +keys.has("KeyD") - +keys.has("KeyA"),
         forward = +keys.has("KeyW") - +keys.has("KeyS");
+      if (side || forward) {
+        over = "";
+        p.hover("");
+      }
       x = MathUtils.clamp(
         x + v * (Math.cos(yaw) * side - Math.sin(yaw) * forward),
         -3.25,
@@ -172,7 +189,7 @@ function Controls(props: Props) {
         0.24,
         2.21,
       );
-      if (!downB && !p.paused && t - sentAt > 330) {
+      if (!downB && !p.paused && t - sentAt > 120) {
         const pose = [x, z, Math.atan2(Math.sin(yaw), Math.cos(yaw))].map(
           (n) => Math.round(n * 100) / 100,
         );
@@ -204,8 +221,7 @@ function Controls(props: Props) {
           0.016 -
           (slow
             ? 0
-            : Math.min(1, Math.max(0, 1 - (t - g.start - 25500) / 4000)) *
-              0.32) +
+            : Math.min(1, Math.max(0, 1 - (t - g.wake) / 4000)) * 0.32) +
           shake,
         yaw,
         downB ? -0.064 : shake,
@@ -232,7 +248,7 @@ function Controls(props: Props) {
 export default function Deck(props: Props) {
   return (
     <Canvas
-      camera={{ fov: 62, near: 0.045, far: 30 }}
+      camera={{ fov: 62, near: 0.045, far: 120 }}
       dpr={[0.85, 1.45]}
       gl={{ antialias: true }}
     >

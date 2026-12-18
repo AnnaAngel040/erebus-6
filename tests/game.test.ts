@@ -2,7 +2,7 @@ import test from "node:test";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { apply, room, voicePeer } from "../apps/server/rooms";
-import { INTRO, star, failed, type Op } from "../packages/game";
+import { route, star, failed, type Op } from "../packages/game";
 for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
   test("Both operators must recover air, line and bearings " + code, () => {
     const r = room(code),
@@ -21,7 +21,11 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
     op("a", "start");
     op("b", "knock");
     assert.equal(g.knock, 0);
-    t += INTRO;
+    for (let i = 0; i < 5; i++) {
+      op("a", "next", i);
+      assert.equal(g.page, i);
+      op("b", "next", i);
+    }
     op("b", "knock");
     op("a", "transfer");
     assert.equal(g.fan, 0);
@@ -45,6 +49,10 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
     op("a", "tick");
     assert.equal(g.clear, t);
     assert.equal(voicePeer(r, "b"), "");
+    for (const id of ["a", "b"]) {
+      apply(r, id, { op: "pose", pose: [-3, 1, 0] }, t);
+      op(id, "cord");
+    }
     op("a", "jack", failed(g, "B"));
     op("b", "jack", failed(g, "B"));
     assert.equal(g.comms, 0);
@@ -71,4 +79,17 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
     op("a", "course", g.axis);
     op("a", "lock");
     assert.equal(g.fix, t);
+    t += 3000;
+    op("a", "board");
+    op("c", "board");
+    assert.equal(g.shared, t);
+    for (let i = 0; i < 3; i++) {
+      op("c", "drift");
+      t += 1400;
+      op("a", "scan");
+      op("c", "beam");
+      op("c", "steer", route(g).safe);
+      assert.equal(g.leg, i + 1);
+      t += 3000;
+    }
   });

@@ -76,7 +76,7 @@ function tone(
   o.frequency.setValueAtTime(from, t);
   o.frequency.exponentialRampToValueAtTime(to, t + length);
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(level, t + 0.012);
+  g.gain.linearRampToValueAtTime(level * 0.25, t + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t + length);
   o.connect(g).connect(p).connect(bus);
   o.start(t);
@@ -101,15 +101,16 @@ export function sound(g: Game | undefined, d: Deck) {
     warm = !!g && !g.fan && (!b || age < 13600);
   const set = (n: GainNode, v: number, s = 0.5) =>
     n.gain.setTargetAtTime(v, c, s);
-  set(wind, warm ? 0.08 : 0.33 + 0.1 * Math.sin(c));
-  set(vent, warm && !b ? 0.34 : 0.05, 1.5);
-  set(hum, 0.65);
+  set(wind, g?.wake ? 0.027 : 0);
+  set(vent, 0);
+  set(hum, 0);
+  set(fan, g?.fan && !g.clear ? 0.042 : 0);
   set(
-    fan,
-    g?.fan ? (g.clear ? 0.07 : (b ? 0.23 : 0.16) + g.trim.A * 0.002) : 0,
-    1,
+    music,
+    g && !g.fan && ((!g.wake && g.page === 1) || (g.wake && !b && step < 32))
+      ? 0.24
+      : 0,
   );
-  set(music, (warm && age < 13500) || (warm && age > 25000) ? 0.85 : 0, 0.1);
   if (!g) {
     alerted = 0;
     lastAge = 0;
@@ -117,7 +118,7 @@ export function sound(g: Game | undefined, d: Deck) {
     step = 0;
     return;
   }
-  if (warm && c > next) {
+  if (warm && g.page >= 1 && step < 32 && c > next) {
     next = c + 0.3;
     const n = carol[step % 64],
       f = 523.25 * 2 ** (n / 12);
@@ -134,28 +135,9 @@ export function sound(g: Game | undefined, d: Deck) {
     }
     step++;
   }
-  if (down && c > beat) {
-    beat = c + 1.02;
-    tone(86, 37, 0.36, 0.36);
-    tone(75, 39, 0.31, 0.29, "sine", master, 0.18);
-    tone(3070, 3020, 1.6, 0.006);
-  }
-  if (c > creak) {
-    creak = c + 8 + Math.random() * 5;
-    tone(79, 43, 5, 0.15);
-    tone(213, 160, 4, 0.025, "triangle", master, 0.4, 0.7);
-  }
-
   if (prev) {
-    const previousAge = lastAge;
-    lastAge = age;
-    for (const [at, line] of [
-      [1300, "watch"],
-      [10200, "warn"],
-      [15500, "seal"],
-    ] as const) {
-      if (previousAge < at && age >= at && age - at < 600) pa(line);
-    }
+    if (prev.page !== g.page && g.page === 2) impact(1.8);
+    if (prev.crash !== g.crash) impact(1);
     if (prev.comms !== g.comms) pa("fault");
     if (prev.fix !== g.fix) pa("breach");
     if (prev.purge < 50 && g.purge >= 50) {
@@ -167,22 +149,6 @@ export function sound(g: Game | undefined, d: Deck) {
       tone(97, 105, 5, 0.077);
     }
 
-    for (const [time, freq] of [
-      [9450, 101],
-      [13200, 68],
-      [15700, 170],
-      [18200, 75],
-      [25900, 340],
-    ]) {
-      if (age >= time && alerted < time) {
-        alerted = time;
-        if (age - time < 450) {
-          tone(freq, 25, 3.2, 0.29, "triangle");
-          tone(freq * 1.13, 35, 3.7, 0.19, "sine", master, 0.16);
-          impact(time === 9450 ? 3.6 : 1.2);
-        }
-      }
-    }
     if (prev.fan !== g.fan) {
       tone(524, 61, 1, 0.08, "triangle");
       impact(0.5);
@@ -231,7 +197,9 @@ function impact(duration: number) {
   }
   const s = ctx.createBufferSource();
   s.buffer = buffer;
-  s.connect(master);
+  const atten = ctx.createGain();
+  atten.gain.value = 0.18;
+  s.connect(atten).connect(master);
   s.start();
 }
 let queued = 0;
@@ -267,7 +235,7 @@ function pa(id: string) {
   f.type = "bandpass";
   f.frequency.value = id === "warn" ? 1230 : 1550;
   f.Q.value = 0.68;
-  gain.gain.value = 1.65;
+  gain.gain.value = 0.48;
   const delay = ctx.createDelay(),
     reflection = ctx.createGain();
   delay.delayTime.value = 0.072;

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
-  INTRO,
+  route,
   other,
   star,
   diff,
@@ -14,7 +14,6 @@ import {
 import { send, adjust, now } from "./net";
 import { click } from "./audio";
 import { Voice } from "./Voice";
-const Camera = lazy(() => import("./Camera"));
 export const DeckScene = lazy(() => import("./Deck"));
 export function Briefing({ d }: { d: Deck }) {
   return (
@@ -26,77 +25,68 @@ export function Briefing({ d }: { d: Deck }) {
           ? "You have the bridge. Log the midnight pressure reading and call down to Engineering."
           : "You’re below the waterline with the air samplers. The bridge is waiting for your last core reading."}
       </p>
-      <small>Drag to look　·　WASD move　·　F lean in</small>
+      <small>Drag to look　·　WASD move　·　Scroll over dials</small>
       <small>After line repair　 /　 Hold T for voice</small>
     </aside>
   );
 }
-const cuts = [
-  [
-    0,
-    "ross.png",
-    "23:41    /    ROSS ICE SHELF",
-    "Christmas Eve. Two of us aboard. The last ice core was already in the freezer.",
-  ],
-  [
-    5150,
-    "bridge.webp",
-    "23:47    /    NIGHT WATCH",
-    "We set the alarm for midnight. We were both asleep when the shelf went.",
-  ],
-  [
-    10100,
-    "moon.webp",
-    "23:53    /    SENTINEL STATION",
-    "“Erebus, cut your anchor loose. The whole shelf is coming down.”",
-  ],
-  [
-    14600,
-    "engine.webp",
-    "23:54    /    D–6 AUTOMATIC LOG",
-    "The current dragged us south. The ship sealed us on separate decks and flooded Engineering with halon.",
-  ],
-  [
-    20300,
-    "",
-    "00:08    /    25 DEC",
-    "We trained for a fire. Nobody told us the ship could lock us in.",
-  ],
-] as const;
-function Intro({ age, reduced }: { age: number; reduced: boolean }) {
-  const i = cuts.filter((c) => age >= c[0]).length - 1,
-    [start, img, place, line] = cuts[Math.max(0, i)];
-  const elapsed = age - start;
+
+function Intro({ g, d }: { g: Game; d: Deck }) {
+  const b = d === "B";
+  const [img, place, line] = [
+    [
+      "bridge",
+      "24 DECEMBER   /   ROSS ICE SHELF",
+      "We’re the two crew left on the Erebus. I took the " +
+        (b ? "engine room" : "bridge") +
+        " watch. We fell asleep waiting for the midnight sample.",
+    ],
+    [
+      "moon",
+      "23:53   /   DISTRESS CALL",
+      "A section of the ice shelf broke away. The current turned and pulled us into the gap.",
+    ],
+    [
+      "engine",
+      "23:54   /   AUTOMATIC CONTAINMENT",
+      "The ship sealed the door between us. The phone went dead. Fire suppression gas poured into Engineering.",
+    ],
+    [
+      "cold",
+      b ? "DECK B   /   UNCONSCIOUS" : "DECK A   /   ONE CREW MEMBER DOWN",
+      b
+        ? "You blacked out in the gas. You can hear the bridge bell now, but you can’t stand. Your partner has to start the extractor above you."
+        : "You wake on the bridge. Your partner is unconscious in Engineering. Their air is running out. Only the bridge can divert power to the extractor.",
+    ],
+    [
+      b ? "engine" : "bridge",
+      b ? "COMING ROUND   /   DECK B" : "RESCUE   /   DECK A",
+      b
+        ? "Your hand is on the emergency bell. Press Space when you wake. The ring count identifies your vent. Listen for the fan."
+        : "The bell tells you which vent is open. Count the rings. Set TRUNK below the left gauge to that number, then pull DIVERT. It will cut the lights and heat.",
+    ],
+  ][g.page];
   return (
     <div className="cinema">
-      {img && (
-        <div
-          key={img}
-          className="shot"
-          style={{
-            backgroundImage: "url(/" + img + ")",
-            opacity: Math.max(
-              0,
-              Math.min(
-                1,
-                elapsed / 600,
-                ((cuts[i + 1]?.[0] ?? INTRO) - age) / 480,
-              ),
-            ),
-            transform: reduced
-              ? "none"
-              : "scale(" +
-                (1.025 + elapsed * 0.000013) +
-                ") translate(" +
-                (i === 2 ? Math.sin(elapsed * 0.065) * 0.3 : 0) +
-                "%,0)",
-          }}
-        />
-      )}
-      {!reduced && (i === 0 || i === 2) && <div className="flurry" />}
-      <div className="subtitles" key={place}>
+      <div
+        className="shot"
+        style={{ backgroundImage: "url(/" + img + ".webp)" }}
+      />
+      <div className="subtitles">
         <small>{place}</small>
         {line}
+        <button
+          className="bare"
+          style={{ margin: "18px auto", color: "#ffc887" }}
+          disabled={g.read[d]}
+          onClick={() => adjust("next", g.page)}
+        >
+          {g.read[d]
+            ? "Waiting for partner…"
+            : g.page === 4
+              ? "Begin rescue →"
+              : "Continue →"}
+        </button>
       </div>
     </div>
   );
@@ -123,9 +113,13 @@ function hint(g: Game, b: boolean, t: number, deep: boolean) {
   if (g.comms)
     return "Intercom live. GPS error  /  Latitude exceeds 90° south.";
   if (g.clear) {
+    if (!g.cord[d])
+      return g.pose[d][0] < -2.1
+        ? "Spare leads • E to take a coil. Right-click to return to the desk."
+        : "The intercom lead tore loose. Walk left with A to the spare leads cabinet.";
     if (!g.jack[d])
       return deep
-        ? "Patch one of the three L sockets on the right. Red pairs are shorted."
+        ? "Lead in hand. Patch a green L socket on the right."
         : "Main phone line severed. Two spare pairs test clean.";
     if (g.jack[d] === failed(g, d)) return "Short circuit. Try a green socket.";
     if (!g.jack[other(d)]) return "Waiting for the far end to patch in.";
@@ -162,7 +156,7 @@ function hint(g: Game, b: boolean, t: number, deep: boolean) {
       : "Count the bell strikes.  ·  Space requests a repeat."
     : "Diverting hotel power to extraction will cut the heat and lights.";
 }
-function Chart({ exit }: { exit: () => void }) {
+function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
   return (
     <div className="chart">
       <svg
@@ -242,7 +236,9 @@ function Chart({ exit }: { exit: () => void }) {
       </svg>
       <div>The Directorate mapped this passage before we left port.</div>
       <button className="bare" onClick={exit}>
-        End watch　 /　 Return to lobby
+        {waiting
+          ? "Waiting for partner…"
+          : "Unseal bulkhead • Join partner on bridge →"}
       </button>
     </div>
   );
@@ -380,7 +376,7 @@ export function Watch({
 }) {
   const b = d === "B",
     age = t - g.start,
-    intro = age < INTRO,
+    intro = !g.wake,
     nav = !!g.reveal && t >= g.reveal;
   const [camera, V] = useState(false),
     [help, H] = useState(0),
@@ -395,7 +391,32 @@ export function Watch({
       V(false);
     }
   }, [g.fix]);
-  const chart = !!g.chart && t >= g.chart && map;
+  const chart = !!g.chart && t >= g.chart && !g.shared;
+  const lanes = ["port", "ahead", "starboard"];
+  const passage = route(g);
+  const crossing =
+    g.leg === 3
+      ? "Clear of the marsh. Aether falling."
+      : t - g.crash < 2900
+        ? "Impact! Cut the engine and reassess."
+        : !g.drift
+          ? b
+            ? "Right-hand helm • Cut the engine with DRIFT."
+            : "Left-hand lookout • Exhaust blinds thermal until B cuts power."
+          : !b
+            ? g.scan
+              ? "Sentinel " +
+                lanes[passage.bird] +
+                " • Tell the helm. Avoid that channel."
+              : "At the left station, run SCAN during the drift."
+            : !g.beam
+              ? "Flash BEAM once to expose the submerged rock."
+              : !g.scan
+                ? "Rock " + lanes[passage.rock] + ". Wait for the lookout."
+                : "Rock " +
+                  lanes[passage.rock] +
+                  ". Ask A where the Sentinel stands. Steer through the remaining channel.";
+
   const live = useRef({
     duct: g.duct,
     trim: g.trim[d],
@@ -409,6 +430,29 @@ export function Watch({
   }
   function use(id: string, step?: number) {
     if (intro || modal || chart) return;
+    if (id === "cord") {
+      send("cord");
+      return;
+    }
+    if (id === "note")
+      return say(
+        "Moon − 180°. Add the Sun bearing, divide by two. Dial COURSE, then pull LOCK.",
+        9000,
+      );
+    if (g.shared) {
+      if (id === "log")
+        return say(
+          "Survey 03  /  We kept the light on. It ran straight through the ice towards us.",
+          6500,
+        );
+      const [x, z] = g.pose[d];
+      if (Math.hypot(x - (b ? 2.11 : -2.11), z + 0.5) > 2.05)
+        return say("Walk closer to your station.");
+      if (id.startsWith("lane")) adjust("steer", Number(id[4]));
+      else if (id === "drift" || id === "scan" || id === "beam") send(id);
+      else say(crossing);
+      return;
+    }
     const l = live.current;
     if (id === "log")
       return say(
@@ -477,9 +521,8 @@ export function Watch({
       )
         return;
       if (e.repeat && !["ArrowLeft", "ArrowRight"].includes(e.code)) return;
-      if (e.code === "KeyM" && g.fix) M(!map);
-      if (e.code === "KeyV" && !chart) V(!camera);
-      if (e.code === "KeyH") H(now() + 10000);
+
+      if (g.shared && e.code === "Space") send("wave");
       if (e.code === "KeyR" && b && nav && !g.fix) R(!scope);
       if (e.code === "Enter" && g.comms) {
         e.preventDefault();
@@ -502,6 +545,14 @@ export function Watch({
     return () => window.removeEventListener("keydown", key);
   });
   const labels: Record<string, string> = {
+    cord: "Spare leads • Walk up and take a coil",
+    note: "Gyro • read the pencil note",
+    scan: "Thermal sweep",
+    drift: "Cut engines",
+    beam: "Flash shutter",
+    lane0: "Port",
+    lane1: "Ahead",
+    lane2: "Starboard",
     screen: nav && b ? "Raise mast optics" : "Read station log",
     log: "Watch log",
     knock: "Ring call bell",
@@ -520,7 +571,7 @@ export function Watch({
     reset(now());
   }, [hover]);
   const cap =
-    g.fix || t - since > 2350
+    (!g.shared && g.fix) || t - since > 2350
       ? ""
       : hover.startsWith("jack")
         ? "Patch L" + hover[4]
@@ -550,7 +601,7 @@ export function Watch({
             ? "No fix. Check both bearings and your course."
             : help > t
               ? hint(g, b, t, true)
-              : cap || hint(g, b, t, false);
+              : cap || hint(g, b, t, true);
   return (
     <main className="play">
       <div
@@ -568,29 +619,31 @@ export function Watch({
       </div>
       <div className="glass" />
       {intro ? (
-        <Intro age={age} reduced={reduced} />
+        <Intro g={g} d={d} />
       ) : (
         <>
           {scope && !g.fix && (
             <Scope g={g} reduced={reduced} close={() => R(false)} />
           )}
-          {(!scope || !!g.fix) && <div className="whisper">{hintLine}</div>}
+          {(!scope || !!g.fix) && (
+            <div className="whisper">
+              {g.shared
+                ? toast.until > t
+                  ? toast.msg
+                  : !g.leg && t - g.shared < 6500
+                    ? "Bulkhead open. You’re together. WASD to walk • Space to wave."
+                    : crossing
+                : hintLine}
+            </div>
+          )}
           <div className="stationId">
-            {d}　/　{b ? "ENGINEERING" : "BRIDGE"}　{" "}
-            {g.online[other(d)] ? "" : "• Partner disconnected"}
+            {d}　/　
+            {g.shared ? (b ? "HELM" : "LOOKOUT") : b ? "ENGINEERING" : "BRIDGE"}
+            　 {g.online[other(d)] ? "" : "• Partner disconnected"}
           </div>
           <button className="bare settings" onClick={menu}>
             Esc　Menu
           </button>
-          <div className="tools">F　Focus　　H　Hint　　V　CCTV</div>
-          {camera && (
-            <div className="monitor">
-              <Suspense fallback={null}>
-                <Camera />
-              </Suspense>
-              <small>CAM 0{b ? 1 : 2}　 /　 OTHER DECK</small>
-            </div>
-          )}
           {g.comms > 0 && (
             <>
               <Voice paused={modal || chat} />
@@ -623,7 +676,7 @@ export function Watch({
               )}
             </>
           )}
-          {chart && <Chart exit={exit} />}
+          {chart && <Chart exit={() => send("board")} waiting={g.board[d]} />}
         </>
       )}
     </main>
