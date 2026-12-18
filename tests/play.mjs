@@ -119,9 +119,10 @@ try {
     await p.keyboard.press("e");
     await wait(() => state.cord[p === a ? "A" : "B"], "lead");
     await p.mouse.click(510, 320, { button: "right" });
-    await p.waitForTimeout(700);
+    await p.waitForTimeout(1150);
+    await snap(p, p === a ? "replug" : "replugB");
   }
-  for (const p of [a, b]) await point(p, 697 + 40 * (state.good - 1), 347);
+  for (const p of [a, b]) await point(p, 701 + 41 * (state.good - 1), 369);
   await wait(() => state.comms, "line");
   await a.keyboard.down("t");
   await a.waitForTimeout(2100);
