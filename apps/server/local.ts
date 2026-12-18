@@ -4,11 +4,11 @@ import { extname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { request } from "../../packages/game";
-import { apply, code, room, type Room } from "./rooms";
+import { apply, code, room, voicePeer, type Room } from "./rooms";
 
 const files = new Map<string, Buffer>();
 for (const path of readdirSync("dist", { recursive: true, encoding: "utf8" })) {
-  if (/\.(html|js|css|png|woff2|mp3|svg)$/.test(path))
+  if (/\.(html|js|css|png|webp|wav|woff2|mp3|svg)$/.test(path))
     files.set("/" + path.replaceAll("\\", "/"), readFileSync("dist/" + path));
 }
 const mime: Record<string, string> = {
@@ -16,6 +16,8 @@ const mime: Record<string, string> = {
   ".css": "text/css",
   ".js": "text/javascript",
   ".woff2": "font/woff2",
+  ".wav": "audio/wav",
+  ".webp": "image/webp",
   ".png": "image/png",
   ".mp3": "audio/mpeg",
   ".svg": "image/svg+xml",
@@ -43,7 +45,7 @@ const rooms = new Map<string, Room>(),
 const wss = new WebSocketServer({
   server,
   path: "/wire",
-  maxPayload: 1024,
+  maxPayload: 6000,
   verifyClient: ({
     origin,
     req,
@@ -68,7 +70,7 @@ wss.on("connection", (ws) => {
         count = 0;
         last = t;
       }
-      if (++count > 20) return ws.terminate();
+      if (++count > 38) return ws.terminate();
       const a = request.parse(raw);
       if (!r) {
         if (a.op === "host" && rooms.size < 500) {
@@ -79,6 +81,12 @@ wss.on("connection", (ws) => {
           r = rooms.get(a.code || "");
         if (!r) throw Error("Room not found. Check the six characters.");
       } else if (["host", "join", "resume"].includes(a.op)) return;
+      if (a.op === "voice") {
+        const peer = voicePeer(r, id);
+        if (peer && a.audio)
+          clients.get(peer)?.send(JSON.stringify({ voice: a.audio }));
+        return;
+      }
       const rev = r.game.rev;
       const deck = apply(r, id, a, t);
       rooms.set(r.game.code, r);

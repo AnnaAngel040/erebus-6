@@ -7,16 +7,27 @@ const browser = await chromium.launch({
   headless: true,
   args: [
     "--enable-unsafe-swiftshader",
+    "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream",
     "--disable-background-timer-throttling",
   ],
 });
 try {
+  let state,
+    received = 0;
   const page = async () => {
     const p = await browser.newPage({ viewport: { width: 1024, height: 640 } });
     p.on("pageerror", (e) => console.error("pageerror", e.message));
     p.on("console", (m) => {
       if (m.type() === "error") console.error(m.text());
     });
+    p.on("websocket", (s) =>
+      s.on("framereceived", (f) => {
+        const m = JSON.parse(f.payload);
+        if (m.game) state = m.game;
+        if (m.voice) received++;
+      }),
+    );
     p.on("websocket", (s) =>
       s.on("framesent", (f) => {
         const a = JSON.parse(f.payload);
@@ -51,55 +62,119 @@ try {
   await a.getByText("I'm ready").click();
   await b.getByText("I'm ready").click();
   await a.getByText("Begin expedition").click();
+
   await b.waitForTimeout(7000);
-  await a.keyboard.press("v");
-  await b.keyboard.press("v");
-  await a.waitForTimeout(1400);
-  await a.locator(".monitor canvas").waitFor();
-  await b.locator(".monitor canvas").waitFor();
-  await snap(a, "warm");
-  await snap(b, "down");
+  await snap(b, "opening");
+  await a.waitForTimeout(22800);
+  await snap(a, "wide");
+  await snap(b, "bwide");
   await b.keyboard.press("Space");
-  await a.getByText(/Your partner knocked/).waitFor();
-  await a.keyboard.press("Space");
-  await b.keyboard.press("h");
-  await b.locator(".help").waitFor();
-  await b.keyboard.press("Escape");
-  await a.waitForTimeout(4800);
-  await snap(a, "alert");
-  for (const [x, y] of [
-    [435, 342],
-    [587, 342],
-    [435, 445],
-  ]) {
-    await a.mouse.click(x, y);
-    await a.waitForTimeout(600);
-  }
-  for (let i = 0; i < 3; i++) {
-    await a.mouse.click(589, 445);
-    await a.waitForTimeout(3400);
-  }
-  await a.waitForTimeout(4400);
+  await a.keyboard.press("f");
+  await b.keyboard.press("f");
+  await a.waitForTimeout(1200);
+  await snap(a, "focus");
+  await snap(b, "bfocus");
+
+  const wait = async (pred, msg, limit = 11500) => {
+    let n = 0;
+    while (!pred()) {
+      await a.waitForTimeout(150);
+      if ((n += 150) > limit) throw Error(msg + " " + JSON.stringify(state));
+    }
+  };
+  const point = async (p, x, y) => {
+    await p.mouse.click(x, y);
+    await p.waitForTimeout(175);
+  };
+  const drag = async (p, x, y, dx) => {
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x + dx, y);
+    await p.mouse.up();
+    await p.waitForTimeout(300);
+  };
+  for (let i = 0; i < state.trunk; i++) await point(a, 177, 352);
+  await wait(() => state.duct === state.trunk, "trunk");
+  await point(a, 246, 354);
+  await wait(() => state.awake, "transfer");
+  await drag(a, 282, 267, 91);
+  await drag(b, 282, 267, 56);
   await snap(a, "cold");
   await snap(b, "awake");
-  await b.mouse.move(512, 377);
-  await b.mouse.down();
-  await b.waitForTimeout(6600);
-  await b.mouse.up();
-  await a.locator("#chat").fill("Signal check", { timeout: 5000 });
-  await a.keyboard.press("Enter");
-  await b.getByText("A ▸ Signal check").waitFor({ timeout: 6000 });
-  console.log("intercom ok");
+  await wait(() => state.purge >= 50, "flow 1");
+  await drag(a, 282, 267, -35);
+  await drag(b, 282, 267, 35);
+  await wait(() => state.clear, "flow 2");
+  await snap(b, "patch");
+  for (const p of [a, b]) await point(p, 697 + 40 * (state.good - 1), 347);
+  await wait(() => state.comms, "line");
+  await a.keyboard.down("t");
+  await a.waitForTimeout(2100);
+  await a.keyboard.up("t");
+  console.log("Mic packets", received);
+  if (!received) throw Error("No audio");
+  await b.keyboard.down("t");
+  const earlier = received;
+  await b.waitForTimeout(1700);
+  await b.keyboard.up("t");
+  if (received === earlier) throw Error("No return audio");
+  await b.keyboard.press("Enter");
+  await b.locator("#chat").fill("Read me?");
+  await b.keyboard.press("Enter");
+  await a.getByText(/Read me/).waitFor({ timeout: 2500 });
   await b.reload();
-  await b.getByText("A ▸ Signal check").waitFor();
-  await snap(b, "radio");
-  await b.getByRole("button", { name: /I’m here/ }).click();
-  await a.getByText("GPS ERROR").waitFor();
-  await snap(a, "gps");
-  await Promise.all(
-    [a, b].map((p) => p.getByText("Night watch complete").waitFor()),
-  );
-  console.log("Both players completed");
+  await b.locator(".stationId").waitFor();
+  await wait(() => state.reveal <= Date.now() + 10, "reveal");
+  await b.waitForTimeout(1200);
+  await b.keyboard.press("r");
+  await b.locator(".scope").waitFor({ timeout: 3200 });
+  async function sweep(target) {
+    let n = target - state.azimuth;
+    while (n !== 0) {
+      const amount = Math.min(Math.abs(n), 95) * Math.sign(n);
+      await drag(b, 510, 345, -amount * 4);
+      n -= amount;
+    }
+    await b.keyboard.press("Space");
+    await b.waitForTimeout(500);
+  }
+  await sweep(state.axis + 180 - state.offset);
+  await snap(b, "lunar");
+  await sweep(state.axis + state.offset);
+  await snap(b, "solar");
+  await wait(() => state.sun && state.moon, "sights");
+  await snap(a, "plot");
+  await b.keyboard.press("Enter");
+  await b
+    .locator("#chat")
+    .fill(
+      "Moon " +
+        (state.axis + 180 - state.offset) +
+        " Sun " +
+        (state.axis + state.offset),
+    );
+  await b.keyboard.press("Enter");
+  await a
+    .locator(".line")
+    .filter({ hasText: "Moon" })
+    .waitFor({ timeout: 4300 });
+  let course = state.axis;
+  while (course > 0) {
+    const amount = Math.min(course, 77);
+    await drag(a, 747, 270, amount * 3);
+    course -= amount;
+  }
+  await wait(() => state.course === state.axis, "course");
+  await point(a, 858, 354);
+  await wait(() => state.fix, "lock");
+  await b.waitForTimeout(3200);
+  for (const p of [a, b]) {
+    await p.keyboard.press("m");
+    await p.locator(".chart").waitFor({ timeout: 3000 });
+  }
+  await a.waitForTimeout(1200);
+  await snap(a, "map");
+  console.log("Both operators reached Sentinel’s Gate");
 } finally {
   await browser.close();
 }

@@ -55,3 +55,8 @@ export function apply(r: Room, id: string, a: Action, t: number) {
   if (before !== JSON.stringify(g)) g.rev++;
   return d;
 }
+
+export function voicePeer(r: Room, id: string) {
+  if (!r.game.comms) return "";
+  return id === r.peers.A ? r.peers.B : id === r.peers.B ? r.peers.A : "";
+}

@@ -1,12 +1,12 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
-import { Raycaster, Vector2, MathUtils } from "three";
+import { Raycaster, Vector2, Vector3, MathUtils } from "three";
 import { build } from "./room";
 import { position, now, useWire } from "./net";
 type Props = {
   paused: boolean;
   reduced: boolean;
-  onUse: (id: string) => void;
+  onUse: (id: string, step?: number) => void;
   hover: (id: string) => void;
 };
 function Controls(props: Props) {
@@ -20,7 +20,7 @@ function Controls(props: Props) {
       room = build(scene, deck),
       keys = new Set<string>();
     let yaw = 0,
-      pitch = 0,
+      pitch = 0.036,
       x = 0,
       z = 1.4,
       down = false,
@@ -48,8 +48,10 @@ function Controls(props: Props) {
     }
     function focus() {
       x = 0;
-      z = 0.61;
-      yaw = pitch = 0;
+      z = 0.625;
+      yaw = 0;
+      pitch = -0.35;
+      latest.current.hover("");
     }
     function start(e: PointerEvent) {
       if (latest.current.paused) return;
@@ -61,16 +63,27 @@ function Controls(props: Props) {
         focus();
         return;
       }
-      if (over === "turn") {
-        held = over;
-        last = 0;
-      } else down = true;
+      down = true;
+      held = over;
+      last = 0;
     }
     function move(e: PointerEvent) {
       if (down) {
         if (Math.abs(px - e.clientX) + Math.abs(py - e.clientY) > 3)
           drag = true;
+        if (drag && ["trim", "duct", "helm"].includes(held)) {
+          const dx = e.clientX - px + py - e.clientY;
+          const unit = held === "duct" ? 33 : held === "helm" ? 3 : 7;
+          if (Math.abs(dx) >= unit && now() - last > 72) {
+            latest.current.onUse(held, Math.trunc(dx / unit));
+            last = now();
+            px = e.clientX;
+            py = e.clientY;
+          }
+          return;
+        }
         if (drag) {
+          latest.current.hover("");
           yaw -= (e.clientX - px) * 0.004;
           pitch = MathUtils.clamp(
             pitch - (e.clientY - py) * 0.004,
@@ -90,7 +103,7 @@ function Controls(props: Props) {
     function up(e: PointerEvent) {
       if (!drag && down && !latest.current.paused) {
         pick(e);
-        if (over === "panel") focus();
+        if (over === "meter") focus();
         else if (over) latest.current.onUse(over);
       }
       down = drag = false;
@@ -102,8 +115,7 @@ function Controls(props: Props) {
       if (e.repeat) return;
       if (e.code === "KeyF") focus();
       if (e.code === "KeyE") {
-        if (over === "panel") focus();
-        else if (over === "turn") held = over;
+        if (over === "meter") focus();
         else if (over) latest.current.onUse(over);
       }
     }
@@ -111,6 +123,17 @@ function Controls(props: Props) {
       keys.delete(e.code);
       if (e.code === "KeyE") held = "";
     }
+    function scroll(e: WheelEvent) {
+      if (
+        !latest.current.paused &&
+        ["trim", "duct", "helm"].includes(over) &&
+        now() - last > 74
+      ) {
+        latest.current.onUse(over, e.deltaY > 0 ? -1 : 1);
+        last = now();
+      }
+    }
+    el.addEventListener("wheel", scroll);
     function block(e: Event) {
       e.preventDefault();
     }
@@ -135,10 +158,7 @@ function Controls(props: Props) {
       }
       wasDown = downB;
       if (p.paused) release();
-      if (held && t - last > 360) {
-        last = t;
-        p.onUse(held);
-      }
+
       const v = Math.min(0.08, dt) * (downB ? 0 : 1.9),
         side = +keys.has("KeyD") - +keys.has("KeyA"),
         forward = +keys.has("KeyW") - +keys.has("KeyS");
@@ -149,7 +169,7 @@ function Controls(props: Props) {
       );
       z = MathUtils.clamp(
         z - v * (Math.sin(yaw) * side + Math.cos(yaw) * forward),
-        -0.42,
+        0.24,
         2.21,
       );
       if (!downB && !p.paused && t - sentAt > 330) {
@@ -164,31 +184,38 @@ function Controls(props: Props) {
       }
       const shake = slow
         ? 0
-        : Math.max(0, 1 - (t - g.lastHorn) / 790) * Math.sin(t * 0.055) * 0.066;
-      camera.position.set(
-        x,
-        1.53 +
-          (slow
-            ? 0
-            : 0.009 * Math.sin(t * 0.0017) +
-              0.013 *
-                (Math.abs(side) + Math.abs(forward)) *
-                Math.sin(t * 0.01)),
-        z,
+        : Math.max(0, 1 - (t - g.fan) / 790) * Math.sin(t * 0.055) * 0.066;
+      camera.position.lerp(
+        new Vector3(
+          x,
+          1.53 +
+            (slow
+              ? 0
+              : 0.009 * Math.sin(t * 0.0017) +
+                0.013 *
+                  (Math.abs(side) + Math.abs(forward)) *
+                  Math.sin(t * 0.01)),
+          z,
+        ),
+        slow ? 1 : 1 - Math.exp(-dt * 13),
       );
       camera.rotation.set(
         pitch -
           0.016 -
-          (slow ? 0 : Math.max(0, 1 - (t - g.start) / 5100) * 0.47) +
+          (slow
+            ? 0
+            : Math.min(1, Math.max(0, 1 - (t - g.start - 25500) / 4000)) *
+              0.32) +
           shake,
         yaw,
-        downB ? -0.12 : shake,
+        downB ? -0.064 : shake,
         "YXZ",
       );
       room.frame(g, t, slow);
     };
     return () => {
       room.dispose();
+      el.removeEventListener("wheel", scroll);
       el.removeEventListener("pointerdown", start);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);

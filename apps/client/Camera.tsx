@@ -95,9 +95,9 @@ export default function Camera() {
         arm.rotation.x =
           knocking && side === 1
             ? 1.65 + 0.42 * Math.sin(t * 0.015)
-            : b && t - g.lastTurn < 600
-              ? 1.1 + side * 0.51 * Math.sin(g.turns * 0.785)
-              : !b && t - Math.max(g.fan, g.lastHorn) < 800
+            : b && t - g.clear < 600
+              ? 1.1 + side * 0.51 * Math.sin(g.purge * 0.785)
+              : !b && t - Math.max(g.fan, g.comms) < 800
                 ? 1.35
                 : 0.15 - swing;
       }

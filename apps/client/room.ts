@@ -1,7 +1,16 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { free, gas, type Game, type Deck, type Op } from "../../packages/game";
+import {
+  target,
+  stable,
+  failed,
+  pad,
+  star,
+  other,
+  type Game,
+  type Deck,
+} from "../../packages/game";
 type Mat = T.Material | string;
 export function build(scene: T.Scene, deck: Deck) {
   const B = deck === "B",
@@ -153,14 +162,14 @@ export function build(scene: T.Scene, deck: Deck) {
     bg = "#111b1c",
     fg = "#e7e1cc",
   ) {
-    const c = canvas(Math.round((180 * w) / h), 180);
+    const c = canvas(Math.round((96 * w) / h), 96);
     c.fillStyle = bg;
-    c.fillRect(0, 0, c.canvas.width, 180);
+    c.fillRect(0, 0, c.canvas.width, 96);
     c.fillStyle = fg;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.font = "bold 110px monospace";
-    c.fillText(text, c.canvas.width / 2, 94, c.canvas.width * 0.92);
+    c.font = "bold 64px monospace";
+    c.fillText(text, c.canvas.width / 2, 48, c.canvas.width * 0.92);
     put(
       new T.PlaneGeometry(w, h),
       new T.MeshBasicMaterial({ map: tex(c) }),
@@ -171,7 +180,7 @@ export function build(scene: T.Scene, deck: Deck) {
   }
   const hits: T.Mesh[] = [];
   function hit(
-    op: Op | "file" | "card" | "panel",
+    op: string,
     x: number,
     y: number,
     z: number,
@@ -184,7 +193,7 @@ export function build(scene: T.Scene, deck: Deck) {
       z,
       w,
       h,
-      0.08,
+      0.02,
       new T.MeshBasicMaterial({ visible: false }),
       0,
       0,
@@ -243,16 +252,12 @@ export function build(scene: T.Scene, deck: Deck) {
       for (let j = -2; j <= 3; j++) cyl(x, 2.92, j, 0.12, 0.075, black, "z");
     }
   }
-  for (let i = 0; i < 3; i++) {
-    cyl(0, 2.49 + i * 0.189, -2.25, 0.076, 7.92, i === 1 ? rust : dark, "x");
-    for (let j = -5; j <= 5; j++)
-      cyl(j * 0.73, 2.49 + i * 0.189, -2.25, 0.093, 0.065, steel, "x");
-  }
-  for (const x of [-3.62, -3.38, -1.18, 1.16, 3.64]) {
+
+  for (const x of [-3.78, 3.78]) {
     cyl(x, 1.42, -2.31, 0.076, 2.85, steel);
     for (const y of [0.18, 0.76, 2.25]) cyl(x, y, -2.31, 0.093, 0.07, dark);
   }
-  for (const x of [-2, 0, 2]) {
+  for (const x of [-2, 2]) {
     box(x, 3, 0.1, 1.46, 0.14, 0.48, black, 0.05);
     box(x, 2.913, 0.1, 1.3, 0.045, 0.34, B ? white : amber);
   }
@@ -268,235 +273,322 @@ export function build(scene: T.Scene, deck: Deck) {
       box(x, 2.2 - j * 0.07, 2.656, 0.48, 0.027, 0.03, black);
     box(x + 0.25, 1.22, 2.63, 0.04, 0.28, 0.08, steel);
   }
-  // Power cabinet
-  box(0, 1.39, -2.16, 2.09, 2.7, 0.5, black, 0.075);
-  box(0, 1.43, -1.91, 1.97, 2.47, 0.16, B ? "#7e8883" : "#798d83", 0.055);
-  for (const x of [-0.9, 0.9])
-    for (let j = 0; j < 6; j++)
-      cyl(x, 0.36 + 0.434 * j, -1.819, 0.027, 0.04, steel, "z");
-  plate(
-    B ? "02  /  EQUALIZATION" : "01  /  EMERGENCY BUS",
-    0,
-    2.5,
-    -1.819,
-    1.59,
-    0.13,
-  );
-  box(0, 2.1, -1.792, 1.67, 0.55, 0.12, black, 0.048);
-  const display = canvas(1024, 300),
-    displayMap = tex(display);
-  put(
-    new T.PlaneGeometry(1.56, 0.46),
-    new T.MeshBasicMaterial({ map: displayMap }),
-    0,
-    2.1,
-    -1.727,
-  );
-  hit("panel", 0, 2.1, -1.66, 1.65, 0.53);
-  const toggles: T.Mesh[] = [],
-    lamps = [lit("#ffc66b"), lit("#ffc66b"), lit("#38211b"), lit("#38211b")];
-  const wheel = new T.Group();
-  wheel.position.set(0, 1.17, -1.48);
-  root.add(wheel);
-  if (!B) {
-    for (let i = 0; i < 4; i++) {
-      const x = i % 2 ? 0.421 : -0.421,
-        y = i < 2 ? 1.45 : 0.84;
-      box(x, y, -1.79, 0.778, 0.548, 0.12, dark, 0.025);
-      plate(
-        ["FESTIVE OS", "CABIN HEAT", "PURGE FAN", "KLAXON"][i],
-        x,
-        y + 0.183,
-        -1.724,
-        0.675,
-        0.108,
-        "#d2c9a8",
-        "#1b2221",
-      );
-      cyl(x + 0.255, y - 0.034, -1.696, 0.041, 0.07, lamps[i], "z");
-      if (i < 2) {
-        box(x, y - 0.056, -1.714, 0.23, 0.31, 0.06, black, 0.022);
-        toggles.push(box(x, y, -1.6, 0.15, 0.132, 0.23, gold, 0.024, 0, true));
-        for (const s of [-1, 1])
-          box(x + s * 0.141, y - 0.056, -1.64, 0.025, 0.33, 0.2, steel, 0.008);
-      } else {
-        cyl(x, y - 0.056, -1.675, 0.16, 0.13, black, "z");
-        cyl(x, y - 0.056, -1.587, 0.123, 0.09, i === 2 ? "#239b7b" : rust, "z");
-      }
-      hit(
-        (["festive", "heat", "fan", "horn"] as const)[i],
-        x,
-        y,
-        -1.437,
-        0.78,
-        0.55,
-      );
-    }
-  } else {
-    cyl(0, 1.17, -1.72, 0.46, 0.18, dark, "z");
-    cyl(0, 1.17, -1.6, 0.14, 0.32, steel, "z");
-    wheel.add(
-      new T.Mesh(new T.TorusGeometry(0.48, 0.049, 12, 48), mat("#db3620")),
-    );
-    for (let j = 0; j < 3; j++) {
-      const s = new T.Mesh(new T.BoxGeometry(0.95, 0.055, 0.056), mat(rust));
-      s.rotation.z = (j * Math.PI) / 3;
-      wheel.add(s);
-    }
-    const grip = new T.Mesh(
-      new T.CylinderGeometry(0.047, 0.047, 0.21),
-      mat(cream),
-    );
-    grip.rotation.x = 1.57;
-    grip.position.set(0.46, 0, 0.087);
-    wheel.add(grip);
-    hit("turn", 0, 1.17, -1.31, 1.12, 1.1);
+
+  // Back wall behind the practical console. Swap the lighting plate on transfer.
+  const loader = new T.TextureLoader();
+  function load(name: string) {
+    const m = loader.load("/" + name + ".webp");
+    m.colorSpace = T.SRGBColorSpace;
+    return m;
   }
-  plate(
-    B ? "MANUAL  •  CW  ↻" : "D–6   /   100 kW",
-    0,
-    0.403,
-    -1.822,
-    1.3,
-    0.112,
-    "#c0943e",
-    "#11191a",
+  const hot = load(B ? "engine" : "bridge"),
+    cold = B ? hot : load("cold");
+  const view = new T.MeshBasicMaterial({ map: hot });
+  put(new T.PlaneGeometry(7.78, 4.376), view, 0, 1.17, -2.05);
+  // Console body, chart table and vibration mounts
+  const graphite = "#283234",
+    rim = "#151b1c",
+    enamel = B ? "#596363" : "#586760";
+  box(0, 0.465, -0.815, 2.06, 0.93, 0.69, graphite, 0.028);
+  box(0, 0.895, -0.704, 2.38, 0.09, 1.005, "#6e4831", 0.018);
+  box(0, 0.95, -0.237, 2.39, 0.04, 0.035, dark, 0.008);
+  for (const x of [-1.14, 0, 1.14]) cyl(x, 0.923, -0.286, 0.023, 0.07, steel);
+  for (let j = 0; j < 3; j++) {
+    const x = (j - 1) * 0.645;
+    box(x, 0.48, -0.457, 0.626, 0.686, 0.042, dark, 0.015);
+    for (let k = 0; k < 8; k++)
+      box(x, 0.25 + k * 0.028, -0.429, 0.46, 0.012, 0.022, black);
+    box(x, 0.713, -0.416, 0.254, 0.041, 0.065, steel, 0.015);
+  }
+  const z = -0.436;
+  function panel(x: number, w: number, h: number, m: string) {
+    box(x, 0.946 + h / 2, z - 0.193, w, h, 0.366, rim, 0.015);
+    box(x, 0.946 + h / 2, z - 0.015, w - 0.016, h - 0.015, 0.028, m, 0.009);
+    for (const side of [-1, 1])
+      for (const y of [0.978, 0.915 + h]) {
+        const xx = x + side * (w / 2 - 0.033);
+        cyl(xx, y, z, 0.009, 0.006, steel, "z");
+        box(xx, y, z + 0.003, 0.013, 0.002, 0.002, black, 0, rnd() * 3);
+      }
+  }
+  panel(0, 0.59, 0.431, "#49504a");
+  panel(-0.59, 0.575, 0.406, enamel);
+  panel(0.59, 0.575, 0.406, enamel);
+  // CRT, bezel, vents and individual mechanical tuning knobs.
+  box(-0.026, 1.165, z + 0.01, 0.47, 0.334, 0.06, black, 0.022);
+  box(-0.026, 1.165, z + 0.039, 0.437, 0.302, 0.018, "#090d0e", 0.014);
+  const screen = canvas(900, 612),
+    map = tex(screen);
+  put(
+    new T.PlaneGeometry(0.419, 0.282),
+    new T.MeshBasicMaterial({ map }),
+    -0.026,
+    1.165,
+    z + 0.05,
   );
-  // Portholes and instrument desk
-  for (const x of [-2.22, 2.23]) {
-    cyl(x, 1.94, -2.4, 0.642, 0.14, black, "z");
-    cyl(x, 1.94, -2.315, 0.54, 0.04, lit(B ? "#1e3744" : "#47677f"), "z");
-    ring(x, 1.94, -2.28, 0.556, 0.052, steel);
-    for (let j = 0; j < 14; j++)
+  hit("screen", -0.026, 1.165, z + 0.062, 0.44, 0.31);
+  for (let i = 0; i < 14; i++)
+    box(0.244, 1.2 + i * 0.009, z + 0.002, 0.047, 0.004, 0.005, black);
+  for (const y of [1.053, 1.134]) {
+    cyl(0.244, y, z + 0.018, 0.026, 0.034, black, "z");
+    cyl(0.244, y, z + 0.036, 0.022, 0.004, steel, "z");
+    box(0.244, y, z + 0.04, 0.029, 0.003, 0.002, black, 0, 0.74);
+  }
+  plate("KELVIN    •    601 / M", -0.032, 0.976, z + 0.004, 0.209, 0.018);
+  // Machined fluted dials with ivory index lines and engraved scales
+  function knob(x: number, y: number, r: number, name: string, op: string) {
+    cyl(x, y, z + 0.008, r * 1.32, 0.012, black, "z");
+    ring(x, y, z + 0.015, r * 1.24, 0.0035, steel);
+    for (let i = -12; i <= 12; i++) {
+      const a = i * 0.19;
+      box(
+        x + Math.sin(a) * r * 1.52,
+        y + Math.cos(a) * r * 1.52,
+        z + 0.004,
+        0.002,
+        i % 3 ? 0.009 : 0.02,
+        0.004,
+        cream,
+        0,
+        -a,
+      );
+    }
+    cyl(x, y, z + 0.047, r, 0.067, black, "z");
+    cyl(x, y, z + 0.082, r * 0.91, 0.004, graphite, "z");
+    for (let i = 0; i < 28; i++) {
+      const a = (i * Math.PI) / 14;
       cyl(
-        x + 0.61 * Math.cos(j * 0.449),
-        1.94 + 0.61 * Math.sin(j * 0.449),
-        -2.297,
-        0.023,
-        0.07,
-        steel,
+        x + Math.cos(a) * r,
+        y + Math.sin(a) * r,
+        z + 0.048,
+        0.0028,
+        0.057,
+        dark,
         "z",
       );
-    box(x, 1.94, -2.24, 0.04, 1.06, 0.04, dark);
-    box(x, 1.94, -2.24, 1.06, 0.04, 0.04, dark);
+    }
+    const index = box(x, y, z + 0.087, 0.006, r, 0.003, "#ffe3b0", 0, 0, true);
+    index.geometry.translate(0, r * 0.45, 0);
+    plate(
+      name,
+      x,
+      y - r * 1.63 - 0.019,
+      z + 0.006,
+      0.148,
+      0.029,
+      "#192023",
+      "#e4dbbb",
+    );
+    hit(op, x, y, z + 0.104, r * 3.45, r * 3.8);
+    return index;
   }
-  box(-2.28, 0.83, -1.83, 2.28, 0.126, 1.2, "#8f6243", 0.026);
-  for (const x of [-3.26, -1.32]) box(x, 0.41, -1.84, 0.12, 0.82, 1, steel);
-  box(-2.01, 1.32, -1.76, 1.25, 0.86, 0.65, cream, 0.075);
-  box(-2.09, 1.33, -1.429, 0.976, 0.687, 0.048, black, 0.023);
-  const crt = canvas(640, 432),
-    crtMap = tex(crt);
-  put(
-    new T.PlaneGeometry(0.899, 0.61),
-    new T.MeshBasicMaterial({ map: crtMap }),
-    -2.09,
-    1.33,
-    -1.401,
+  function meter(x: number, y: number, label: string) {
+    const c = canvas(512, 512);
+    const grad = c.createRadialGradient(236, 187, 8, 256, 256, 255);
+    grad.addColorStop(0, "#faeac3");
+    grad.addColorStop(0.78, "#c8b489");
+    grad.addColorStop(1, "#5b503a");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 512, 512);
+    c.translate(256, 256);
+    c.textAlign = "center";
+    c.font = "bold 27px monospace";
+    for (let k = 0; k <= 50; k++) {
+      const angle = (k - 25) * 0.091;
+      c.save();
+      c.rotate(angle);
+      c.fillStyle = k < 4 || k > 46 ? "#b32717" : "#1e2727";
+      c.fillRect(-2, -224, 4, k % 5 ? 13 : 32);
+      c.restore();
+      c.fillStyle = "#331c0d";
+      if (k % 5 === 0)
+        c.fillText(
+          String(k * 2),
+          Math.sin(angle) * 169,
+          9 - Math.cos(angle) * 169,
+        );
+    }
+    c.fillText(label, 0, 87);
+    cyl(x, y, z + 0.018, 0.098, 0.032, rim, "z");
+    ring(x, y, z + 0.038, 0.091, 0.006, steel);
+    put(
+      new T.CircleGeometry(0.085, 60),
+      new T.MeshBasicMaterial({ map: tex(c) }),
+      x,
+      y,
+      z + 0.04,
+    );
+    const pointer = box(
+      x,
+      y,
+      z + 0.049,
+      0.0033,
+      0.084,
+      0.003,
+      black,
+      0,
+      0,
+      true,
+    );
+    pointer.geometry.translate(0, 0.03, 0);
+    cyl(x, y, z + 0.049, 0.009, 0.012, dark, "z");
+    const band = put(
+      new T.RingGeometry(0.067, 0.077, 32, 1, Math.PI / 2 - 0.365, 0.73),
+      new T.MeshBasicMaterial({ color: "#128552", side: T.DoubleSide }),
+      x,
+      y,
+      z + 0.042,
+      0,
+      0,
+      0,
+      true,
+    );
+    return { pointer, band };
+  }
+  const intake = meter(-0.716, 1.207, B ? "DRAFT" : "FLOW"),
+    gyro = meter(0.716, 1.207, "GYRO");
+  const trim = knob(-0.465, 1.21, 0.055, B ? "INLET" : "EXHAUST", "trim");
+  const duct = knob(-0.715, 1.026, 0.035, B ? "CALL" : "TRUNK", "duct");
+  const helm = knob(0.464, 1.21, 0.055, B ? "OPTICS" : "COURSE", "helm");
+  hit("meter", -0.716, 1.207, z + 0.066, 0.19, 0.19);
+  hit("gyro", 0.716, 1.207, z + 0.066, 0.19, 0.19);
+  function handle(x: number, op: string, name: string) {
+    box(x, 1.034, z + 0.004, 0.042, 0.113, 0.013, black, 0.004);
+    for (const side of [-1, 1])
+      box(
+        x + 0.029 * side,
+        1.034,
+        z + 0.023,
+        0.008,
+        0.122,
+        0.055,
+        steel,
+        0.003,
+      );
+    cyl(x, 1.034, z + 0.047, 0.009, 0.083, steel, "z");
+    const lever = box(
+      x,
+      1.068,
+      z + 0.092,
+      0.076,
+      0.031,
+      0.031,
+      rust,
+      0.007,
+      0,
+      true,
+    );
+    plate(name, x + 0.111, 1.076, z + 0.005, 0.116, 0.029);
+    hit(op, x, 1.039, z + 0.121, 0.12, 0.15);
+    return lever;
+  }
+  const lever = handle(
+    -0.523,
+    B ? "knock" : "transfer",
+    B ? "SIGNAL" : "DIVERT",
   );
-  for (let j = 0; j < 3; j++)
-    cyl(-1.496, 1.1 + j * 0.21, -1.416, 0.058, 0.08, dark, "z");
-  hit("file", -2.04, 1.31, -1.358, 1.22, 0.84);
-  cyl(-2.93, 1.029, -1.51, 0.103, 0.27, rust);
-  cyl(-2.93, 1.166, -1.51, 0.09, 0.01, black);
-  ring(-3.037, 1.04, -1.51, 0.069, 0.018, cream);
-  plate("DEC   24", -2.988, 1.313, -1.601, 0.41, 0.33, "#dfd2b1", "#a32126");
-  hit("card", -2.988, 1.313, -1.53, 0.46, 0.37);
-  const needle = box(
-    -2.15,
-    2.104,
-    -2.091,
-    0.023,
+  const clamp = handle(0.703, "lock", B ? "SIGHT" : "LOCK");
+  const lamps = [lit("#272523"), lit("#272523"), lit("#272523")];
+  const plugs: T.Mesh[] = [];
+  for (let i = 0; i < 3; i++) {
+    const x = 0.392 + i * 0.086;
+    cyl(x, 1.043, z + 0.019, 0.023, 0.034, rim, "z");
+    ring(x, 1.043, z + 0.036, 0.018, 0.004, gold);
+    cyl(x, 1.092, z + 0.007, 0.009, 0.015, lamps[i], "z");
+    plate("L" + (i + 1), x, 0.997, z + 0.004, 0.048, 0.026);
+    hit("jack" + (i + 1), x, 1.043, z + 0.052, 0.081, 0.124);
+    const cord = new T.CatmullRomCurve3([
+      new T.Vector3(x, 1.043, z + 0.03),
+      new T.Vector3(x, 1.043, z + 0.17),
+      new T.Vector3(0.65, 0.945, z + 0.31),
+      new T.Vector3(0.947, 0.93, z + 0.29),
+      new T.Vector3(1.034, 0.76, z + 0.36),
+      new T.Vector3(0.978, 0.61, z),
+    ]);
+    plugs.push(
+      put(
+        new T.TubeGeometry(cord, 64, 0.008, 9, false),
+        "#b78245",
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        true,
+      ),
+    );
+  }
+  plate(
+    "SOUND POWERED   /   SPARE PAIRS",
     0.48,
-    0.017,
-    rust,
-    0,
-    0,
-    true,
+    0.966,
+    z + 0.006,
+    0.259,
+    0.016,
   );
-  cyl(-2.15, 2.104, -2.167, 0.32, 0.128, black, "z");
-  cyl(-2.15, 2.104, -2.099, 0.28, 0.008, cream, "z");
+  for (const x of [-0.906, 0.908]) {
+    box(x, 1.151, z - 0.166, 0.028, 0.405, 0.39, "#563627", 0.006);
+    for (let j = 0; j < 7; j++)
+      cyl(x, 1 + j * 0.049, z + 0.001, 0.005, 0.008, steel, "z");
+  }
+  // Coiled telephone cord, mug, pencils, dog-eared logs
+  const wire: T.Vector3[] = [];
+  for (let i = 0; i < 400; i++)
+    wire.push(
+      new T.Vector3(
+        -0.992 + 0.018 * Math.cos(i * 0.447),
+        0.98 + i * 0.00071,
+        -0.48 + 0.014 * Math.sin(i * 0.447),
+      ),
+    );
+  put(
+    new T.TubeGeometry(new T.CatmullRomCurve3(wire), 380, 0.0035, 6, false),
+    black,
+    0,
+    0,
+    0,
+  );
+  box(-1.064, 1.119, -0.52, 0.065, 0.315, 0.061, black, 0.018);
+  for (const y of [0.997, 1.248]) {
+    cyl(-1.064, y, -0.477, 0.055, 0.081, black, "z");
+    cyl(-1.064, y, -0.429, 0.044, 0.013, graphite, "z");
+  }
+  hit("phone", -1.05, 1.12, -0.39, 0.17, 0.36);
+  cyl(1.031, 1.026, -0.51, 0.061, 0.132, "#d1c6a9");
+  cyl(1.031, 1.093, -0.51, 0.054, 0.002, "#29160e");
+  ring(1.09, 1.031, -0.51, 0.036, 0.008, cream);
+  for (let j = 0; j < 8; j++)
+    box(
+      -0.315,
+      0.943 + j * 0.0018,
+      -0.322,
+      0.36,
+      0.001,
+      0.19,
+      "#c5b69b",
+      0,
+      0.002 * j,
+    );
   for (let i = 0; i < 24; i++)
     box(
-      -2.15 + Math.sin(i * 0.262) * 0.248,
-      2.104 + Math.cos(i * 0.262) * 0.248,
-      -2.09,
-      0.012,
-      i % 3 ? 0.025 : 0.056,
-      0.01,
-      dark,
-      0,
-      -i * 0.262,
+      -0.318,
+      0.96,
+      -0.388 + i * 0.006,
+      0.257 + rnd() * 0.069,
+      0.001,
+      0.0015,
+      graphite,
     );
-  // Layered boughs and individually suspended lamps
-  const bulbs = [amber, red, green],
-    halos: T.Sprite[] = [];
-  if (!B) {
-    cyl(2.052, 0.31, -1.63, 0.25, 0.61, "#64462b");
-    for (let k = 0; k < 16; k++) {
-      const y = 0.46 + k * 0.111,
-        r = 0.735 - k * 0.042;
-      for (let j = 0; j < 32; j++) {
-        const a = (j + rnd()) * 0.197,
-          len = r * (0.76 + 0.36 * rnd());
-        const cone = new T.ConeGeometry(0.132, len + 0.11, 6);
-        cone.rotateZ(-2.04);
-        cone.rotateY(-a);
-        put(
-          cone,
-          k % 2 ? "#214b32" : "#143927",
-          2.05 + Math.cos(a) * len * 0.55,
-          y,
-          -1.63 + Math.sin(a) * len * 0.55,
-        );
-      }
-    }
-    for (let j = 0; j < 106; j++) {
-      const a = j * 0.284,
-        r = 0.812 - 0.0067 * j,
-        x = 2.05 + Math.cos(a) * r,
-        y = 0.39 + 0.0166 * j,
-        z = -1.63 + Math.sin(a) * r;
-      ball(
-        x,
-        y,
-        z,
-        j % 3 ? 0.032 : 0.064,
-        j % 3 ? bulbs[(j % 5) % 3] : j % 2 ? rust : gold,
-      );
-      if (j % 3 === 1)
-        halos.push(flare(x, y, z + 0.035, 0.34, j % 2 ? "#ff9e39" : "#ff330f"));
-    }
-    for (let j = 0; j < 4; j++)
-      box(2.05, 2.36, -1.62, 0.039, 0.39, 0.04, amber, 0, j * 0.785);
-    for (let i = 0; i < 3; i++) {
-      const x = 1.56 + i * 0.47;
-      box(x, 0.17, -1.05, 0.428, 0.34, 0.413, i % 2 ? cream : rust);
-      box(x, 0.173, -1.05, 0.06, 0.36, 0.424, gold);
-    }
-  } else {
-    for (let i = 0; i < 3; i++) {
-      const x = 1.6 + 0.595 * i;
-      cyl(x, 0.96, -1.84, 0.266, 1.92, i === 1 ? gold : steel);
-      ball(x, 1.91, -1.84, 0.265, steel);
-      for (const y of [0.14, 1.57]) cyl(x, y, -1.84, 0.282, 0.105, black);
-      cyl(x, 2.21, -1.84, 0.07, 0.18, dark);
-      cyl(x, 2.324, -1.84, 0.17, 0.046, rust);
-      plate("HALON", x, 1.32, -1.57, 0.37, 0.133);
-    }
+  cyl(-0.362, 0.967, -0.281, 0.005, 0.239, gold, "x");
+  hit("log", -0.32, 0.962, -0.25, 0.412, 0.076);
+  // edge details and local shadows
+  for (const [m, geos] of fixed) {
+    const merged = mergeGeometries(geos);
+    root.add(new T.Mesh(merged, m));
+    for (const g of geos) g.dispose();
   }
-  for (let i = 0; i < 40; i++) {
-    const x = -3.72 + i * 0.19,
-      y = 2.89 - 0.29 * Math.abs(Math.sin(x * 1.2));
-    ball(x, y, -1.92, 0.028, bulbs[i % 3]);
-    if (!B && i % 2) halos.push(flare(x, y, -1.9, 0.32, "#ffad62"));
-    box(x, y + 0.071, -1.92, 0.016, 0.12, 0.015, black);
-  }
-  for (const [material, geos] of fixed) {
-    const m = new T.Mesh(mergeGeometries(geos), material);
-    root.add(m);
-    for (const geo of geos) geo.dispose();
-  }
-  const sky = new T.HemisphereLight(0xb9deff, 0x555560, 0.85);
+  const sky = new T.HemisphereLight(0xb6d4ed, 0x513f34, 0.91);
   root.add(sky);
   function lamp(
     x: number,
@@ -505,172 +597,154 @@ export function build(scene: T.Scene, deck: Deck) {
     color: number,
     intensity: number,
   ) {
-    const l = new T.PointLight(color, intensity, 7);
+    const l = new T.PointLight(color, intensity, 5);
     l.position.set(x, y, z);
     root.add(l);
     return l;
   }
-  const main = lamp(-0.7, 2.7, 0.21, 0xffc076, 12),
-    tree = lamp(1.64, 1.5, -0.57, 0xff8432, 4),
-    alarm = lamp(1.4, 2.46, -0.65, 0xff2605, 0);
-  lamp(-2.11, 1.5, -0.78, 0x80efff, 1.3);
-  const beacon = flare(1.28, 2.57, -1.71, 1.51, "#ff2605");
-  scene.fog = new T.FogExp2(0x617688, 0.04);
+  const main = lamp(0.63, 2.16, 0.36, 0xffb35a, 3),
+    alarm = lamp(-1.52, 1.8, 0.09, 0xff2407, 1);
+  lamp(0, 1.34, -0.016, 0x74ebce, 0.125);
+  const redGlow = flare(-0.32, 1.34, -0.34, 0.126, "#ff5416");
+  scene.fog = new T.FogExp2(0x597480, 0.03);
   const fog = scene.fog;
-  let last = "",
-    end = "",
-    heat = 1;
-
-  const edge = new T.MeshBasicMaterial({
-    color: 0xffba54,
-    transparent: true,
-    depthWrite: false,
-  });
-  const guide = new T.Group();
-  root.add(guide);
-  const gw = B ? 1.17 : 0.77,
-    gh = B ? 1.17 : 0.55;
-  for (const i of [-1, 1])
-    for (const j of [-1, 1]) {
-      for (const vertical of [true, false]) {
-        const rail = new T.Mesh(
-          new T.BoxGeometry(
-            vertical ? 0.014 : 0.11,
-            vertical ? 0.11 : 0.014,
-            0.01,
-          ),
-          edge,
-        );
-        rail.position.set(
-          i * (gw / 2 - (vertical ? 0 : 0.05)),
-          j * (gh / 2 - (vertical ? 0.05 : 0)),
-          0,
-        );
-        guide.add(rail);
-      }
-    }
+  let last = "";
   function frame(g: Game, t: number, reduced: boolean) {
-    const alert = t - g.start >= 11000,
-      age = g.reveal ? t - g.reveal : 0;
-    const target = B
-      ? g.awake && !g.comms
-        ? "turn"
-        : ""
-      : !alert
-        ? ""
-        : g.festive
-          ? "festive"
-          : g.heat
-            ? "heat"
-            : !g.fan
-              ? "fan"
-              : g.horns < 3 && t - g.lastHorn >= 3000
-                ? "horn"
-                : "";
-    const control = hits.find((m) => m.userData.op === target);
-    guide.visible = !!control;
-    if (control) guide.position.copy(control.position);
-    edge.opacity = reduced ? 0.94 : 0.8 + 0.2 * Math.sin(t * 0.004);
-    heat += ((g.heat && !B ? 1 : 0) - heat) * 0.09;
-    sky.intensity = 0.7 + 0.15 * heat;
-    main.color.setRGB(0.35 + heat * 0.65, 0.55 + heat * 0.036, 1 - heat * 0.81);
-    main.intensity = 5 + heat * 8;
-    tree.intensity = !B && g.festive ? 5 + 0.36 * Math.sin(t * 0.005) : 0;
-    const pulse = reduced ? 0.6 : 0.54 + 0.46 * Math.sin(t * 0.004);
-    alarm.intensity = alert ? (1 - heat * 0.7) * (2 + 7 * pulse) : 0;
-    beacon.material.opacity = alarm.intensity * 0.115;
-    halos.forEach((s) => (s.visible = g.festive));
-    bulbs.forEach((m, i) =>
-      m.color.set(g.festive ? ["#ffdb82", "#ff3211", "#78ffb2"][i] : "#312522"),
-    );
-    fog.density = B ? 0.055 + gas(g, t) * 0.0029 : g.heat ? 0.024 : 0.087;
-    toggles.forEach(
-      (s, i) =>
-        (s.position.y +=
-          (1.39 + ((i ? g.heat : g.festive) ? 0.08 : -0.08) - s.position.y) *
-          0.19),
-    );
-    lamps.forEach((l, i) =>
-      l.color.set(
-        [
-          g.festive,
-          g.heat,
-          g.fan,
-          g.fan && t - g.lastHorn >= 3000 && g.horns < 3,
-        ][i]
-          ? "#90ffbd"
-          : "#452a21",
-      ),
-    );
-    wheel.rotation.z += (-g.turns * 0.785 - wheel.rotation.z) * 0.17;
-    needle.rotation.z =
-      age > 7500
-        ? -(age - 7500) * (reduced ? 0.001 : 0.006)
-        : 0.44 + 0.02 * Math.sin(t * 0.001);
-    const row1 =
-      age > 7500
-        ? "D–6  /  RESTRICTED"
-        : g.comms
-          ? "INTERCOM    ONLINE"
-          : !alert
-            ? "NIGHT WATCH  23:47"
-            : g.awake
-              ? "BULKHEAD   SEALED"
-              : g.fan
-                ? "PURGE     " + Math.ceil(gas(g, t)) + "% GAS"
-                : "DECK B   •   HALON";
-    const row2 =
-      age > 12500
-        ? "ERR  LAT > 90.00° S"
-        : age > 7500
-          ? "AETHER   78.4% ↓"
-          : g.awake
-            ? "VALVE  " + Math.round((g.turns / 12) * 100) + "%"
-            : B
-              ? "O₂   /   CRITICAL"
-              : free(g) + " kW FREE   " + g.horns + "/3";
-    if (last !== row1 + row2) {
-      last = row1 + row2;
-      display.fillStyle = "#071919";
-      display.fillRect(0, 0, 1024, 300);
-      display.font = "bold 83px monospace";
-      display.fillStyle = alert ? "#ff9357" : "#aaffcf";
-      display.fillText(row1, 42, 116, 935);
-      display.fillStyle = "#95ffd0";
-      display.fillText(row2, 42, 246, 940);
-      displayMap.needsUpdate = true;
-    }
-    const line =
-      age > 12500
-        ? "GPS ERROR"
-        : age > 7500
-          ? "89° 59′ 59″ S"
-          : alert
-            ? "D6  LOCKDOWN"
-            : B
-              ? "ENGINEERING"
-              : "HAPPY HOLIDAYS";
-    if (end !== line) {
-      end = line;
-      crt.fillStyle = "#062124";
-      crt.fillRect(0, 0, 640, 432);
-      crt.fillStyle = "#83f5cb";
-      crt.font = "bold 59px monospace";
-      crt.fillText(line, 36, 114);
-      crt.font = "38px monospace";
-      crt.fillText(
-        age > 12500
-          ? "LATITUDE > 90° S"
-          : alert
-            ? "CONTAINMENT  /  06"
-            : "ROSS ICE SHELF",
-        37,
-        219,
+    const nav = g.reveal && t >= g.reveal,
+      warm = !B && !g.fan;
+    view.map = warm ? hot : cold;
+    const transfer =
+      reduced || !g.fan || B ? 1 : Math.min(1, 0.08 + (t - g.fan) / 1550);
+    view.color.setScalar(transfer);
+    if (!reduced && t - g.fan < 1600)
+      view.color.multiplyScalar(0.94 + 0.06 * Math.sin(t * 0.048));
+
+    const pulse = reduced ? 0.4 : 0.5 + 0.5 * Math.sin(t * 0.003);
+    main.color.set(warm ? 0xffbb79 : 0x91bcda);
+    main.intensity = warm ? 3.6 : 2.35;
+    alarm.intensity = (B || !warm ? 1.6 : 0.33) * (1 + pulse);
+    redGlow.material.opacity = g.comms ? 0.1 : pulse * 0.85;
+    fog.density = B && !g.clear ? 0.18 * (1 - g.purge / 100) : 0.029;
+    const m = g.trim[deck];
+    intake.pointer.rotation.z = (50 - m) * 0.0455;
+    intake.band.rotation.z = (50 - target(g, deck)) * 0.0455;
+    intake.band.visible = !!g.fan && !g.clear;
+    gyro.band.visible = false;
+    gyro.pointer.rotation.z =
+      nav && !g.fix
+        ? (t - g.reveal) * (reduced ? 0.0005 : 0.005)
+        : -0.01745 * g.course;
+    trim.rotation.z = (50 - m) * 0.045;
+    duct.rotation.z = B ? 0.42 : (1.5 - g.duct) * 1.12;
+    helm.rotation.z = (-(B ? g.azimuth : g.course) * Math.PI) / 180;
+    lever.position.y = (B ? t - g.knock < 600 : g.fan) ? 1.005 : 1.068;
+    clamp.position.y =
+      g.fix || t - Math.max(g.moon, g.sun, g.miss) < 420 ? 1.005 : 1.068;
+    plugs.forEach((p, i) => {
+      p.visible = g.jack[deck] === i + 1;
+      lamps[i].color.set(
+        !g.clear
+          ? "#322e22"
+          : failed(g, deck) === i + 1
+            ? "#fa4826"
+            : g.jack[other(deck)] === i + 1
+              ? "#fff29b"
+              : "#7ce4bb",
       );
-      crt.fillText("[ CREW ARCHIVE ]", 36, 362);
-      crt.fillStyle = "#0003";
-      for (let i = 0; i < 432; i += 6) crt.fillRect(0, i, 640, 2);
-      crtMap.needsUpdate = true;
+    });
+    const remote = g.jack[other(deck)];
+    const rows = g.fix
+      ? [
+          "D6   /   CHART 04",
+          "SENTINEL’S GATE",
+          pad(g.axis) + "   LOCKED",
+          "ICE WALL    •   04",
+        ]
+      : nav
+        ? B
+          ? [
+              "OPTICAL REPEATER",
+              pad(g.azimuth) + "   REL",
+              g.moon ? "MOON  " + pad(star(g, false)) : "ASTERN    —",
+              g.sun ? "SUN   " + pad(star(g, true)) : "AHEAD     —",
+            ]
+          : [
+              "GYRO   " + pad(g.course),
+              "M   " + (g.moon ? "ASK B" : "WAIT"),
+              "S   " + (g.sun ? "ASK B" : "WAIT"),
+              "½ (M−180 + S)",
+            ]
+        : g.comms
+          ? [
+              "D6  /  RESTRICTED",
+              "LAT > 90.00° S",
+              "AETHER   78.4%",
+              "MAG   •   FAIL",
+            ]
+          : g.clear
+            ? [
+                "PAIR TEST   /   SP",
+                "BAD  L" + failed(g, deck),
+                "HERE   " +
+                  (g.jack[deck] || "—") +
+                  "   FAR   " +
+                  (remote || "—"),
+                "MAIN LINE   OPEN",
+              ]
+            : g.fan
+              ? [
+                  (g.purge < 50 ? "EXTRACT  " : "FLUSH    ") +
+                    Math.floor(g.purge) +
+                    "%",
+                  (B ? "INLET " : "DRAW  ") + m + " / " + target(g, deck),
+                  stable(g, deck) ? "LOCAL   STEADY" : "LOCAL   ADJUST",
+                  stable(g, other(deck))
+                    ? "FAR     STEADY"
+                    : "FAR     UNSTABLE",
+                ]
+              : B
+                ? [
+                    "HALON  /  DECK B",
+                    "TRUNK    " + g.trunk,
+                    "BELL   •   " + g.trunk,
+                    "LINE ISOLATED",
+                  ]
+                : [
+                    "HALON  /  DECK B",
+                    "BELL   " +
+                      (!g.knock
+                        ? "—"
+                        : t - g.knock < 2300
+                          ? "• ".repeat(
+                              Math.min(
+                                g.trunk,
+                                1 +
+                                  Math.max(0, Math.floor((t - g.knock) / 490)),
+                              ),
+                            )
+                          : "LATCHED"),
+                    "TRUNK   " + (g.duct || "—"),
+                    t - g.trip < 2400 ? "NO RETURN" : "HOTEL BUS   ON",
+                  ];
+    const id = rows.join("|");
+    if (id !== last) {
+      last = id;
+      const grad = screen.createRadialGradient(450, 295, 5, 450, 290, 510);
+      grad.addColorStop(0, "#113b36");
+      grad.addColorStop(1, "#031111");
+      screen.fillStyle = grad;
+      screen.fillRect(0, 0, 900, 612);
+      screen.font = "bold 78px monospace";
+      screen.shadowColor = "#77ffcc";
+      screen.shadowBlur = 10;
+      rows.forEach((r, i) => {
+        screen.fillStyle = i === 0 ? "#ffd091" : "#9cf3c1";
+        screen.fillText(r, 52, 119 + 135 * i, 797);
+      });
+      screen.shadowBlur = 0;
+      screen.fillStyle = "#0003";
+      for (let i = 0; i < 612; i += 6) screen.fillRect(0, i, 900, 2);
+      map.needsUpdate = true;
     }
   }
   return {
@@ -678,11 +752,13 @@ export function build(scene: T.Scene, deck: Deck) {
     frame,
     dispose() {
       scene.remove(root);
-      root.traverse((obj) => {
-        if (obj instanceof T.Mesh || obj instanceof T.Sprite) {
-          obj.geometry.dispose();
-          obj.material.map?.dispose();
-          obj.material.dispose();
+      hot.dispose();
+      cold.dispose();
+      root.traverse((m) => {
+        if (m instanceof T.Mesh || m instanceof T.Sprite) {
+          m.geometry.dispose();
+          m.material.map?.dispose();
+          m.material.dispose();
         }
       });
     },

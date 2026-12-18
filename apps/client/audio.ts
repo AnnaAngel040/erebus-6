@@ -22,6 +22,13 @@ export function unlock() {
     return;
   }
   ctx = new AudioContext();
+  for (const name of ["watch", "warn", "seal", "fault", "breach"]) {
+    fetch("/" + name + ".wav")
+      .then((r) => r.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .then((sound) => announcements.set(name, sound))
+      .catch(() => {});
+  }
   master = ctx.createGain();
   master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
   volume(Number(localStorage.volume ?? 0.65));
@@ -89,20 +96,28 @@ export function sound(g: Game | undefined, d: Deck) {
   const t = now(),
     c = ctx.currentTime,
     b = d === "B",
-    down = b && !g?.awake;
+    age = t - (g?.start || 0),
+    down = b && !!g && !g.awake && age > 15500,
+    warm = !!g && !g.fan && (!b || age < 13600);
   const set = (n: GainNode, v: number, s = 0.5) =>
     n.gain.setTargetAtTime(v, c, s);
-  set(wind, g?.heat ? 0.08 : 0.33 + 0.1 * Math.sin(c));
-  set(vent, g?.heat && !b ? 0.34 : 0.05, 1.5);
+  set(wind, warm ? 0.08 : 0.33 + 0.1 * Math.sin(c));
+  set(vent, warm && !b ? 0.34 : 0.05, 1.5);
   set(hum, 0.65);
-  set(fan, g?.fan ? (b ? 0.56 : 0.22) : 0, 1);
-  set(music, g?.festive && !b ? 0.85 : 0, 0.1);
+  set(
+    fan,
+    g?.fan ? (g.clear ? 0.07 : (b ? 0.23 : 0.16) + g.trim.A * 0.002) : 0,
+    1,
+  );
+  set(music, (warm && age < 13500) || (warm && age > 25000) ? 0.85 : 0, 0.1);
   if (!g) {
+    alerted = 0;
+    lastAge = 0;
     prev = undefined;
     step = 0;
     return;
   }
-  if (!b && g.festive && c > next) {
+  if (warm && c > next) {
     next = c + 0.3;
     const n = carol[step % 64],
       f = 523.25 * 2 ** (n / 12);
@@ -130,31 +145,134 @@ export function sound(g: Game | undefined, d: Deck) {
     tone(79, 43, 5, 0.15);
     tone(213, 160, 4, 0.025, "triangle", master, 0.4, 0.7);
   }
+
   if (prev) {
+    const previousAge = lastAge;
+    lastAge = age;
+    for (const [at, line] of [
+      [1300, "watch"],
+      [10200, "warn"],
+      [15500, "seal"],
+    ] as const) {
+      if (previousAge < at && age >= at && age - at < 600) pa(line);
+    }
+    if (prev.comms !== g.comms) pa("fault");
+    if (prev.fix !== g.fix) pa("breach");
+    if (prev.purge < 50 && g.purge >= 50) {
+      impact(2);
+      tone(49, 108, 2.4, 0.19);
+    }
+    if (prev.sun !== g.sun) {
+      tone(47, 53, 5, 0.18);
+      tone(97, 105, 5, 0.077);
+    }
+
+    for (const [time, freq] of [
+      [9450, 101],
+      [13200, 68],
+      [15700, 170],
+      [18200, 75],
+      [25900, 340],
+    ]) {
+      if (age >= time && alerted < time) {
+        alerted = time;
+        if (age - time < 450) {
+          tone(freq, 25, 3.2, 0.29, "triangle");
+          tone(freq * 1.13, 35, 3.7, 0.19, "sine", master, 0.16);
+          impact(time === 9450 ? 3.6 : 1.2);
+        }
+      }
+    }
+    if (prev.fan !== g.fan) {
+      tone(524, 61, 1, 0.08, "triangle");
+      impact(0.5);
+      tone(52, 182, 3.8, 0.16);
+    }
+    if (prev.knock !== g.knock || prev.reply !== g.reply) {
+      for (let i = 0; i < (prev.knock !== g.knock ? g.trunk : 2); i++) {
+        tone(169, 45, 0.33, 0.32, "triangle", master, i * 0.49, 0.6);
+        tone(482, 390, 0.23, 0.11, "sine", master, i * 0.49, 0.6);
+      }
+    }
     if (
-      prev.festive !== g.festive ||
-      prev.heat !== g.heat ||
-      prev.turns !== g.turns ||
-      prev.fan !== g.fan
-    )
-      click();
-    if (prev.festive && !g.festive && !b) tone(523, 110, 0.7, 0.09, "triangle");
-    if (prev.knock !== g.knock || prev.reply !== g.reply)
-      for (let i = 0; i < 3; i++)
-        tone(154, 49, 0.34, 0.29, "triangle", master, i * 0.21, 0.75);
-    if (prev.horns !== g.horns)
-      for (const f of [245, 309, 366])
-        tone(f, f * 0.94, 1.8, b ? 0.12 : 0.06, "sawtooth");
-    if (prev.awake !== g.awake || prev.comms !== g.comms) {
-      tone(700, 700, 0.35, 0.08);
-      tone(950, 950, 0.3, 0.07, "sine", master, 0.16);
+      prev.clear !== g.clear ||
+      prev.comms !== g.comms ||
+      prev.sun !== g.sun ||
+      prev.moon !== g.moon
+    ) {
+      tone(701, 701, 0.25, 0.05);
+      tone(955, 955, 0.32, 0.06, "sine", master, 0.18);
     }
-    if (t - g.start >= 11000 && t - g.start < 13000 && alerted !== g.start) {
-      tone(622, 622, 0.7, 0.085, "square");
-      alerted = g.start;
+    if (prev.miss !== g.miss || prev.trip !== g.trip)
+      tone(125, 110, 0.45, 0.08, "sawtooth");
+    if (prev.fix !== g.fix) {
+      tone(215, 65, 5, 0.17);
+      impact(3);
     }
-    if (g.comms && t - g.reveal > 9000 && t - g.reveal < 9300)
-      tone(94, 19, 5, 0.12, "triangle");
+    if (g.reveal && t >= g.reveal && alerted < 30000) {
+      alerted = 30000;
+      tone(91, 24, 7, 0.27);
+      tone(220, 180, 4, 0.05);
+    }
   }
   prev = g;
+}
+function impact(duration: number) {
+  const buffer = ctx.createBuffer(
+    1,
+    Math.floor(duration * ctx.sampleRate),
+    ctx.sampleRate,
+  );
+  const a = buffer.getChannelData(0);
+  let n = 0;
+  for (let i = 0; i < a.length; i++) {
+    n = 0.967 * n + 0.033 * (Math.random() * 2 - 1);
+    a[i] = n * Math.pow(1 - i / a.length, 1.3) * 3;
+  }
+  const s = ctx.createBufferSource();
+  s.buffer = buffer;
+  s.connect(master);
+  s.start();
+}
+let queued = 0;
+export function broadcast(encoded: string) {
+  if (!ctx || ctx.state !== "running") return;
+  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  if (bytes.length !== 2400) return;
+  const samples = new Int16Array(bytes.buffer),
+    audio = ctx.createBuffer(1, samples.length, 12000);
+  const raw = audio.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) raw[i] = samples[i] / 32768;
+  const src = ctx.createBufferSource(),
+    f = ctx.createBiquadFilter();
+  f.type = "highpass";
+  f.frequency.value = 180;
+  src.buffer = audio;
+  src.connect(f).connect(master);
+  if (queued < ctx.currentTime || queued > ctx.currentTime + 0.42)
+    queued = ctx.currentTime + 0.055;
+  src.start(queued);
+  queued += audio.duration;
+}
+
+const announcements = new Map<string, AudioBuffer>();
+let lastAge = 0;
+function pa(id: string) {
+  const buf = announcements.get(id);
+  if (!buf) return;
+  const src = ctx.createBufferSource(),
+    f = ctx.createBiquadFilter(),
+    gain = ctx.createGain();
+  src.buffer = buf;
+  f.type = "bandpass";
+  f.frequency.value = id === "warn" ? 1230 : 1550;
+  f.Q.value = 0.68;
+  gain.gain.value = 1.65;
+  const delay = ctx.createDelay(),
+    reflection = ctx.createGain();
+  delay.delayTime.value = 0.072;
+  reflection.gain.value = 0.22;
+  src.connect(f).connect(gain).connect(master);
+  gain.connect(delay).connect(reflection).connect(master);
+  src.start();
 }

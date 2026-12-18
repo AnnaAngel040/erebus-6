@@ -10,7 +10,7 @@ import {
   PostToConnectionCommand,
 } from "@aws-sdk/client-apigatewaymanagementapi";
 import { request } from "../../packages/game";
-import { apply, code, room, type Room } from "./rooms";
+import { apply, code, room, voicePeer, type Room } from "./rooms";
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const TableName = process.env.TABLE!;
 async function read(pk: string) {
@@ -49,7 +49,7 @@ export async function handler(event: Event) {
     if (eventType !== "DISCONNECT") await post(id, { error });
     return ok;
   };
-  if ((event.body?.length || 0) > 1024) return fail("Message too long");
+  if ((event.body?.length || 0) > 6000) return fail("Message too long");
   const parsed = request.safeParse(
     eventType === "DISCONNECT"
       ? { op: "leave" }
@@ -70,6 +70,11 @@ export async function handler(event: Event) {
     const t = Date.now();
     const r: Room = host ? room(key) : (await read("room#" + key))?.value;
     if (!r || r.expires * 1000 < t) return fail("Room not found or expired");
+    if (a.op === "voice") {
+      const peer = voicePeer(r, id);
+      if (peer && a.audio) await post(peer, { voice: a.audio });
+      return ok;
+    }
     const rev = r.game.rev;
     let deck;
     try {
