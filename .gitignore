@@ -1,0 +1,12 @@
+node_modules/
+dist/
+cdk.out/
+.env*
+*.log
+test-results/
+build/
+.aws/
+*.pem
+*.key
+.DS_Store
+Thumbs.db
