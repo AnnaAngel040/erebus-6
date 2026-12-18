@@ -1,18 +1,18 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
-  route,
   other,
   star,
   diff,
   wrap,
   pad,
-  stable,
   failed,
   type Deck,
   type Game,
 } from "../../packages/game";
 import { send, adjust, now } from "./net";
 import { click } from "./audio";
+import { Clipboard } from "./Clipboard";
+import { control } from "./controls";
 import { Voice } from "./Voice";
 export const DeckScene = lazy(() => import("./Deck"));
 export function Briefing({ d }: { d: Deck }) {
@@ -22,11 +22,11 @@ export function Briefing({ d }: { d: Deck }) {
       <h2>{d === "A" ? "Bridge watch" : "Engineering watch"}</h2>
       <p>
         {d === "A"
-          ? "You have the bridge. Log the midnight pressure reading and call down to Engineering."
-          : "You’re below the waterline with the air samplers. The bridge is waiting for your last core reading."}
+          ? "You’re on the bridge. Your partner is working below you. You control the ship’s power and emergency fan."
+          : "You’re in Engineering. The emergency bell can reach your partner on the bridge even if the intercom fails."}
       </p>
       <small>Drag to look　·　WASD move　·　Scroll over dials</small>
-      <small>After line repair　 /　 Hold T for voice</small>
+      <small>Tab checklist　·　Right-click to return to desk</small>
     </aside>
   );
 }
@@ -37,9 +37,9 @@ function Intro({ g, d }: { g: Game; d: Deck }) {
     [
       "bridge",
       "24 DECEMBER   /   ROSS ICE SHELF",
-      "We’re the two crew left on the Erebus. I took the " +
+      "Just two of us aboard tonight. I took the " +
         (b ? "engine room" : "bridge") +
-        " watch. We fell asleep waiting for the midnight sample.",
+        " watch. My partner was still on the intercom when the ice cracked.",
     ],
     [
       "moon",
@@ -48,22 +48,22 @@ function Intro({ g, d }: { g: Game; d: Deck }) {
     ],
     [
       "engine",
-      "23:54   /   AUTOMATIC CONTAINMENT",
-      "The ship sealed the door between us. The phone went dead. Fire suppression gas poured into Engineering.",
+      "23:54   /   CONTAINMENT ALARM",
+      "The ship sealed the door between us. The intercom went dead. The fire system flooded Engineering with gas.",
     ],
     [
       "cold",
       b ? "DECK B   /   UNCONSCIOUS" : "DECK A   /   ONE CREW MEMBER DOWN",
       b
-        ? "You blacked out in the gas. You can hear the bridge bell now, but you can’t stand. Your partner has to start the extractor above you."
-        : "You wake on the bridge. Your partner is unconscious in Engineering. Their air is running out. Only the bridge can divert power to the extractor.",
+        ? "You blacked out in the gas. Your partner on the bridge is the only one who can start the exhaust fan and get you air."
+        : "You wake on the bridge. Your partner is unconscious in Engineering. Their air is running out. You have to get the exhaust fan running.",
     ],
     [
       b ? "engine" : "bridge",
       b ? "COMING ROUND   /   DECK B" : "RESCUE   /   DECK A",
       b
-        ? "Your hand is on the emergency bell. Press Space when you wake. The ring count identifies your vent. Listen for the fan."
-        : "The bell tells you which vent is open. Count the rings. Set TRUNK below the left gauge to that number, then pull DIVERT. It will cut the lights and heat.",
+        ? "You come round on the floor. You can barely move, but the bell is within reach. It rings once for each number on your vent."
+        : "A faint movement below. If your partner reaches the bell, the rings will tell you which vent to open. The fan needs all the power you can spare.",
     ],
   ][g.page];
   return (
@@ -90,71 +90,6 @@ function Intro({ g, d }: { g: Game; d: Deck }) {
       </div>
     </div>
   );
-}
-function hint(g: Game, b: boolean, t: number, deep: boolean) {
-  const d = b ? "B" : "A";
-  if (g.fix)
-    return t < g.chart
-      ? "Gyro locked. Receiving restricted chart…"
-      : "D–6 chart decrypted.  ·  M to inspect";
-  if (g.reveal && t >= g.reveal) {
-    if (b)
-      return g.moon && g.sun
-        ? "Give the bridge both readings. Hold T to talk."
-        : deep
-          ? "Open the mast with R. Sweep the horizon, then mark the disc in the crosshair."
-          : "Moon astern. A second light ahead.  ·  R for mast optics";
-    if (!(g.moon && g.sun))
-      return "Magnetic north lost. Ask Engineering for two optical sights.";
-    return deep
-      ? "Reverse the lunar bearing by 180°, then average it with the sun. Set COURSE and lock."
-      : "Ask for both bearings. The gyro needs the midpoint.";
-  }
-  if (g.comms)
-    return "Intercom live. GPS error  /  Latitude exceeds 90° south.";
-  if (g.clear) {
-    if (!g.cord[d])
-      return g.pose[d][0] < -2.1
-        ? "Spare leads • E to take a coil. Right-click to return to the desk."
-        : "The intercom lead tore loose. Walk left with A to the spare leads cabinet.";
-    if (!g.jack[d])
-      return deep
-        ? "Lead in hand. Patch a green L socket on the right."
-        : "Main phone line severed. Two spare pairs test clean.";
-    if (g.jack[d] === failed(g, d)) return "Short circuit. Try a green socket.";
-    if (!g.jack[other(d)]) return "Waiting for the far end to patch in.";
-    return deep
-      ? "Match the same L socket on both decks. Yellow marks the far plug."
-      : "The far end is on L" +
-          g.jack[other(d)] +
-          ". Look for a pair that works on both ends.";
-  }
-  if (g.fan) {
-    if (b && !g.awake) return "The fan is turning…";
-    if (!stable(g, d))
-      return deep
-        ? "Drag the " +
-            (b ? "inlet" : "exhaust") +
-            " knob beside the left dial. Keep the needle in green."
-        : (g.purge >= 50 ? "Flush cycle. " : "") +
-            (b ? "Inlet pressure" : "Exhaust flow") +
-            " outside the green arc.";
-    return !stable(g, other(d))
-      ? "Holding steady. Waiting for the other gauge."
-      : "Air moving through the trunk. Watch for a pressure change.";
-  }
-  if (b)
-    return !g.knock
-      ? "Your call bell still works.  ·  Space to signal trunk " + g.trunk
-      : "Trunk " + g.trunk + "  /  Space repeats the bell";
-  if (!g.knock)
-    return "Halon alarm below. Listen for the engineering call bell.";
-  if (t - g.trip < 2500) return "No return flow. Check the bell count.";
-  return g.duct !== g.trunk
-    ? deep
-      ? "Use the TRUNK selector below the left gauge. Match the bell count, then pull DIVERT."
-      : "Count the bell strikes.  ·  Space requests a repeat."
-    : "Diverting hotel power to extraction will cut the heat and lights.";
 }
 function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
   return (
@@ -227,10 +162,10 @@ function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
             D–6 / 04
           </text>
           <text x="475" y="427">
-            VESSEL TRANSIT
+            SHIP ENTRY
           </text>
           <text x="475" y="454">
-            UNAUTHORIZED
+            FORBIDDEN
           </text>
         </g>
       </svg>
@@ -238,7 +173,7 @@ function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
       <button className="bare" onClick={exit}>
         {waiting
           ? "Waiting for partner…"
-          : "Unseal bulkhead • Join partner on bridge →"}
+          : "Open the door • Meet on the bridge →"}
       </button>
     </div>
   );
@@ -307,6 +242,12 @@ function Scope({
     Math.abs(diff(angle, star(g, false)));
   const delta = diff(angle, star(g, sun));
   const x = useRef(0);
+  const seekSun = !!g.moon && !g.sun;
+  const seekDelta = diff(angle, star(g, seekSun));
+  const direction =
+    Math.abs(seekDelta) <= 2
+      ? (seekSun ? "SUN" : "MOON") + " CENTERED"
+      : (seekSun ? "SUN" : "MOON") + (seekDelta > 0 ? " ←" : " →");
   return (
     <div
       className="scope"
@@ -345,11 +286,11 @@ function Scope({
         {g.moon ? "☾ " + pad(star(g, false)) : "MOON  —"}　　{" "}
         {g.sun ? "☼ " + pad(star(g, true)) : "SUN  —"}
         <br />
-        {now() - g.miss < 1800
-          ? "No limb in reticle"
+        {now() - g.scopeMiss < 1800
+          ? "TARGET NOT CENTERED"
           : g.sun && g.moon
-            ? "Read both bearings to the bridge  ·  Hold T"
-            : "← →  Sweep    ·    Shift  Fine    ·    Space  Mark"}
+            ? "Tell A both numbers  ·  Hold T or press Enter"
+            : direction + "   /   ← → Turn   ·   Shift Fine   ·   Space Mark"}
       </div>
       <button className="bare" onClick={close}>
         R　Lower scope
@@ -375,48 +316,20 @@ export function Watch({
   exit: () => void;
 }) {
   const b = d === "B",
-    age = t - g.start,
     intro = !g.wake,
     nav = !!g.reveal && t >= g.reveal;
-  const [camera, V] = useState(false),
-    [help, H] = useState(0),
-    [scope, R] = useState(false),
+  const [scope, R] = useState(false),
     [chat, C] = useState(false),
     [hover, O] = useState(""),
     [toast, N] = useState({ msg: "", until: 0 }),
-    [map, M] = useState(false);
+    [reading, read] = useState(false);
   useEffect(() => {
     if (g.fix) {
       R(false);
-      V(false);
+      read(false);
     }
   }, [g.fix]);
   const chart = !!g.chart && t >= g.chart && !g.shared;
-  const lanes = ["port", "ahead", "starboard"];
-  const passage = route(g);
-  const crossing =
-    g.leg === 3
-      ? "Clear of the marsh. Aether falling."
-      : t - g.crash < 2900
-        ? "Impact! Cut the engine and reassess."
-        : !g.drift
-          ? b
-            ? "Right-hand helm • Cut the engine with DRIFT."
-            : "Left-hand lookout • Exhaust blinds thermal until B cuts power."
-          : !b
-            ? g.scan
-              ? "Sentinel " +
-                lanes[passage.bird] +
-                " • Tell the helm. Avoid that channel."
-              : "At the left station, run SCAN during the drift."
-            : !g.beam
-              ? "Flash BEAM once to expose the submerged rock."
-              : !g.scan
-                ? "Rock " + lanes[passage.rock] + ". Wait for the lookout."
-                : "Rock " +
-                  lanes[passage.rock] +
-                  ". Ask A where the Sentinel stands. Steer through the remaining channel.";
-
   const live = useRef({
     duct: g.duct,
     trim: g.trim[d],
@@ -430,44 +343,59 @@ export function Watch({
   }
   function use(id: string, step?: number) {
     if (intro || modal || chart) return;
-    if (id === "cord") {
-      send("cord");
-      return;
-    }
-    if (id === "note")
-      return say(
-        "Moon − 180°. Add the Sun bearing, divide by two. Dial COURSE, then pull LOCK.",
-        9000,
-      );
-    if (g.shared) {
-      if (id === "log")
-        return say(
-          "Survey 03  /  We kept the light on. It ran straight through the ice towards us.",
-          6500,
-        );
-      const [x, z] = g.pose[d];
-      if (Math.hypot(x - (b ? 2.11 : -2.11), z + 0.5) > 2.05)
-        return say("Walk closer to your station.");
-      if (id.startsWith("lane")) adjust("steer", Number(id[4]));
-      else if (id === "drift" || id === "scan" || id === "beam") send(id);
-      else say(crossing);
-      return;
-    }
-    const l = live.current;
+
     if (id === "log")
       return say(
-        "23:38   /   New containment firmware. Remote install. Signature field blank.",
-        5200,
+        g.shared
+          ? "Survey 03  /  We left the light on. It ran straight through the ice towards us."
+          : "23:38   /   Someone changed the door controls remotely. No name in the log.",
+        5500,
       );
-    if (g.fix) {
-      M(true);
+    if (g.shared) {
+      const [x, z] = g.pose[d];
+      if (
+        Math.hypot(x - (b ? 2.11 : -2.11), z + 0.5) > 2.05 ||
+        g.balance === 3 ||
+        now() - Math.max(g.legAt, g.balanceAt) < 2000
+      )
+        return;
+      if (
+        !(
+          b ? ["drift", "beam", "lane0", "lane1", "lane2"] : ["scan", "report"]
+        ).includes(id)
+      )
+        return;
+      if (g.leg === 3) {
+        if (id === "scan") send("radio");
+        else if (id === "report") send("light");
+        else if (id.startsWith("lane")) adjust("pump", Number(id[4]));
+        else adjust("compare", Number(id === "beam"));
+      } else if (id.startsWith("lane")) adjust("steer", Number(id[4]));
+      else if (
+        id === "drift" ||
+        id === "scan" ||
+        id === "beam" ||
+        id === "report"
+      )
+        send(id);
+      click();
       return;
     }
-    if (id === "screen" || id === "gyro" || id === "helm" || id === "lock") {
-      if (!nav) {
-        H(now() + 8500);
-        return;
+    if (id === "cord") {
+      if (g.clear && !g.cord[d]) {
+        if (g.pose[d][0] < -2.1) send("cord");
+        else say("Cable out of reach • left cabinet", 1800);
       }
+      return;
+    }
+    if (g.fix) return;
+    const l = live.current;
+    if (id === "note" || (nav && !b && (id === "gyro" || id === "screen"))) {
+      read(!reading);
+      return;
+    }
+    if (["screen", "gyro", "helm", "lock"].includes(id)) {
+      if (!nav) return;
       if (b) {
         R(true);
         return;
@@ -477,36 +405,25 @@ export function Watch({
         click();
         return;
       }
-      if (id === "screen" || id === "gyro") {
-        H(now() + 8000);
-        return;
-      }
       l.course = wrap(l.course + (step ?? 1));
       adjust("course", l.course);
-    } else if (id === "phone") {
-      say(
-        g.comms
-          ? "Line live. Hold T to transmit."
-          : "The phone cable has torn free. The spare pairs run under the deck.",
-      );
+    } else if ((id === "knock" || (b && id === "duct")) && !g.fan) {
+      if (step === undefined) send("knock");
       return;
-    } else if (id === "knock" || (b && id === "duct")) send("knock");
-    else if (id === "duct" && !g.fan) {
-      l.duct = (l.duct + ((step ?? 1) % 4) + 4) % 4;
+    } else if (id === "duct" && !g.power) {
+      l.duct = (wrap(l.duct + (step ?? 1) - 1) % 4) + 1;
       adjust("duct", l.duct);
-    } else if (id === "transfer" && !g.fan) {
-      send("transfer");
-      if (g.duct === g.trunk && g.knock)
-        say("Heating offline. Extractor spinning up.", 2000);
-    } else if (id === "trim" && g.fan && !g.clear) {
+    } else if (id === "transfer" && !g.fan) send("transfer");
+    else if (id === "trim" && g.fan && !g.clear) {
       l.trim =
         step === undefined
           ? (l.trim + 5) % 105
           : Math.min(100, Math.max(0, l.trim + step * 5));
       adjust("trim", l.trim);
-    } else if (id.startsWith("jack") && g.clear && !g.comms)
+    } else if (id.startsWith("jack") && g.clear && !g.comms && g.cord[d]) {
+      if (Number(id[4]) === failed(g, d)) return say("Damaged jack", 1800);
       adjust("jack", Number(id[4]));
-    else return H(now() + 5000);
+    } else return;
     l.time = now();
     click();
   }
@@ -528,7 +445,7 @@ export function Watch({
         e.preventDefault();
         C(true);
       }
-      if (e.code === "Space" && !g.comms) {
+      if (e.code === "Space" && !g.fan) {
         e.preventDefault();
         send("knock");
       }
@@ -544,64 +461,16 @@ export function Watch({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  const labels: Record<string, string> = {
-    cord: "Spare leads • Walk up and take a coil",
-    note: "Gyro • read the pencil note",
-    scan: "Thermal sweep",
-    drift: "Cut engines",
-    beam: "Flash shutter",
-    lane0: "Port",
-    lane1: "Ahead",
-    lane2: "Starboard",
-    screen: nav && b ? "Raise mast optics" : "Read station log",
-    log: "Watch log",
-    knock: "Ring call bell",
-    transfer: "Divert hotel bus to extractor",
-    duct: b ? "Ring call bell" : "Trunk selector · drag or scroll",
-    trim: (b ? "Inlet" : "Exhaust") + " · drag or scroll",
-    meter: "Lean in",
-    phone: "Inspect field telephone",
-    helm: b ? "Mast optics" : "Course · drag or scroll",
-    lock: b ? "Raise optics" : "Engage gyro lock",
-    gyro: "Gyro repeater",
-  };
   const msg = g.chat.at(-1);
-  const [since, reset] = useState(0);
-  useEffect(() => {
-    reset(now());
-  }, [hover]);
-  const cap =
-    (!g.shared && g.fix) || t - since > 2350
-      ? ""
-      : hover.startsWith("jack")
-        ? "Patch L" + hover[4]
-        : labels[hover];
-  const pulse = g.knock && t - g.knock < 1900,
-    tapped = g.reply && t - g.reply < 1500;
-  const hintLine =
+  const cap = control(g, d, t, hover);
+  const notice =
     toast.until > t
       ? toast.msg
-      : pulse
-        ? "[ " +
-          Array.from(
-            {
-              length: Math.max(
-                0,
-                Math.min(g.trunk, 1 + Math.floor((t - g.knock) / 490)),
-              ),
-            },
-            () => "knock",
-          ).join("   ·   ") +
-          " ]"
-        : tapped
-          ? b
-            ? "[ Two knocks. Space to repeat your trunk signal. ]"
-            : "[ Two knocks to Engineering ]"
-          : t - g.miss < 2300
-            ? "No fix. Check both bearings and your course."
-            : help > t
-              ? hint(g, b, t, true)
-              : cap || hint(g, b, t, true);
+      : t - g.trip < 2000 && !g.power
+        ? "Vent doesn’t match the bell"
+        : !b && t - g.miss < 1900 && !g.fix && g.miss !== g.scopeMiss
+          ? "Course rejected • check both numbers"
+          : "";
   return (
     <main className="play">
       <div
@@ -625,20 +494,39 @@ export function Watch({
           {scope && !g.fix && (
             <Scope g={g} reduced={reduced} close={() => R(false)} />
           )}
-          {(!scope || !!g.fix) && (
-            <div className="whisper">
-              {g.shared
-                ? toast.until > t
-                  ? toast.msg
-                  : !g.leg && t - g.shared < 6500
-                    ? "Bulkhead open. You’re together. WASD to walk • Space to wave."
-                    : crossing
-                : hintLine}
-            </div>
+
+          {!scope && !chart && (
+            <>
+              {cap && <div className="controlTip">{cap}</div>}
+              {notice && <div className="notice">{notice}</div>}
+              {reading && (
+                <button className="pencil" onClick={() => read(false)}>
+                  If the compass fails　 ×<br />
+                  Subtract 180° from Moon.
+                  <br />
+                  Add Sun, then divide by 2.
+                  <br />
+                  (240° − 180° + 80°) ÷ 2 = 70°
+                  <br />
+                  Set COURSE and pull LOCK.
+                </button>
+              )}
+              <div className="moves">
+                {g.shared
+                  ? "WASD walk  ·  Right-click faces front  ·  Space wave"
+                  : "WASD walk  ·  Drag to look  ·  Right-click for desk"}
+              </div>
+            </>
           )}
           <div className="stationId">
             {d}　/　
-            {g.shared ? (b ? "HELM" : "LOOKOUT") : b ? "ENGINEERING" : "BRIDGE"}
+            {g.shared
+              ? b
+                ? "RIGHT STATION"
+                : "LEFT STATION"
+              : b
+                ? "ENGINEERING"
+                : "BRIDGE"}
             　 {g.online[other(d)] ? "" : "• Partner disconnected"}
           </div>
           <button className="bare settings" onClick={menu}>
@@ -679,6 +567,7 @@ export function Watch({
           {chart && <Chart exit={() => send("board")} waiting={g.board[d]} />}
         </>
       )}
+      {!chart && <Clipboard g={g} d={d} t={t} modal={modal} />}{" "}
     </main>
   );
 }

@@ -14,7 +14,7 @@ export function Voice({ paused }: { paused: boolean }) {
     const receive = (e: Event) => {
       broadcast((e as CustomEvent).detail);
       if (!pressed) {
-        S("RX  •  Line open");
+        S("Partner speaking");
         clearTimeout(end);
         end = window.setTimeout(() => {
           if (!pressed) S("");
@@ -70,7 +70,7 @@ export function Voice({ paused }: { paused: boolean }) {
           .createMediaStreamSource(audio)
           .connect(node)
           .connect(ctx.destination);
-        S("● TX  •  Release T to mute");
+        S("● Talking  •  Release T to mute");
       } catch {
         release();
         S("Mic unavailable  ·  Enter to type");

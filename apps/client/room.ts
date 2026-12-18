@@ -1,5 +1,5 @@
 import { partner } from "./Camera";
-import { route } from "../../packages/game";
+import { route, pressure, pressureLimit } from "../../packages/game";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -275,7 +275,7 @@ export function build(scene: T.Scene, deck: Deck) {
 
   box(-3.07, 0.91, -0.83, 0.77, 1.82, 0.44, "#506260", 0.036);
   box(-3.07, 1.25, -0.6, 0.66, 0.94, 0.06, black, 0.025);
-  plate("SPARE LEADS", -3.07, 1.61, -0.555, 0.57, 0.089, "#cca95f", "#181919");
+  plate("SPARE CABLE", -3.07, 1.61, -0.555, 0.57, 0.089, "#cca95f", "#181919");
   const lead = put(
     new T.TorusGeometry(0.185, 0.026, 12, 42),
     gold,
@@ -413,12 +413,12 @@ export function build(scene: T.Scene, deck: Deck) {
   guide.font = 'italic 47px "Segoe Print",cursive';
   guide.fillStyle = "#232e46";
   [
-    "Lost north?   —  J.",
-    "Ask B for both sights.",
+    "Broken compass?  —  J.",
+    "Ask B for both numbers.",
     "Moon minus 180°",
     "Add Sun, halve the sum.",
     "Set COURSE, pull LOCK.",
-    "240° + 80° → 70°",
+    "(240 − 180 + 80) ÷ 2 = 70°",
   ].forEach((l, i) => guide.fillText(l, 32, 55 + i * 60, 650));
   put(
     new T.PlaneGeometry(0.38, 0.231),
@@ -430,35 +430,222 @@ export function build(scene: T.Scene, deck: Deck) {
     0,
     -0.066,
   );
+
   hit("note", 0.706, 1.47, -0.53, 0.39, 0.24);
-  for (const side of [-1, 1]) {
+  // Reusable enamel labels and live displays. Only upload the texture when its text changes.
+  function display(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    ink = "#ffdc9c",
+    paper = "#0b1b1c",
+  ) {
+    const c = canvas(Math.round((96 * w) / h), 96),
+      map = tex(c);
+    put(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }), x, y, z);
+    let previous = "";
+    return (text: string) => {
+      if (previous === text) return;
+      previous = text;
+      c.fillStyle = paper;
+      c.fillRect(0, 0, c.canvas.width, 96);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = ink;
+      c.font = "bold 65px monospace";
+      c.fillText(text, c.canvas.width / 2, 50, c.canvas.width * 0.94);
+      map.needsUpdate = true;
+    };
+  }
+  const panels = [-1, 1].map((side) => {
     const x = side * 2.11;
     box(x, 0.64, -0.92, 1.05, 1.28, 0.57, dark, 0.025);
-    plate(
-      side < 0 ? "01    THERMAL" : "02    HELM",
-      x,
-      1.18,
-      -0.62,
-      0.86,
-      0.108,
+    box(x, 1.415, -0.86, 0.96, 0.295, 0.4, black, 0.018);
+    const title = display(x, 1.19, -0.62, 0.9, 0.092);
+    const top = display(x, 1.475, -0.65, 0.89, 0.091, "#9ef7c7");
+    const bottom = display(x, 1.36, -0.65, 0.89, 0.091, "#ffcd94");
+    const buttons = (side < 0 ? ["scan", "report"] : ["drift", "beam"]).map(
+      (id, i) => {
+        const xx = x - 0.23 + i * 0.46;
+        cyl(xx, 0.918, -0.58, 0.059, 0.125, side < 0 ? steel : rust, "z");
+        hit(id, xx, 0.978, -0.49, 0.42, 0.27);
+        return display(xx, 1.026, -0.62, 0.422, 0.07, "#fff7df");
+      },
     );
-    for (const [i, name] of (side < 0
-      ? ["SCAN", "LOG"]
-      : ["DRIFT", "BEAM"]
-    ).entries()) {
-      const xx = x - 0.22 + i * 0.44;
-      plate(name, xx, 1.026, -0.62, 0.34, 0.081);
-      cyl(xx, 0.918, -0.58, 0.059, 0.125, side < 0 ? steel : rust, "z");
-      hit(name.toLowerCase(), xx, 0.978, -0.49, 0.36, 0.27);
-    }
-    if (side > 0)
-      for (let i = 0; i < 3; i++) {
-        const xx = x + (i - 1) * 0.32;
-        plate(["PORT", "AHEAD", "STBD"][i], xx, 0.75, -0.62, 0.29, 0.072);
+    const indicators = [0, 1, 2].map((i) => {
+      const xx = x + (i - 1) * 0.32;
+      if (side > 0) {
         box(xx, 0.65, -0.56, 0.08, 0.12, 0.17, gold, 0.015);
         hit("lane" + i, xx, 0.7, -0.46, 0.29, 0.23);
       }
-  }
+      const light = lit("#252724");
+      cyl(xx, 0.819, -0.61, 0.017, 0.05, light, "z");
+      ring(xx, 0.819, -0.582, 0.02, 0.004, steel);
+      return { light, label: display(xx, 0.753, -0.62, 0.29, 0.064) };
+    });
+
+    // A wired pressure strip, separate from the intercom readout.
+    const scale = display(x, 0.511, -0.62, 0.835, 0.062, "#b4cfca");
+    const segments = Array.from({ length: 20 }, (_, i) => {
+      const lamp = lit("#243030");
+      box(
+        x + (i - 9.5) * 0.041,
+        0.437,
+        -0.622,
+        0.032,
+        0.04,
+        0.018,
+        lamp,
+        0.002,
+      );
+      return lamp;
+    });
+    const lanes = ["LEFT", "CENTER", "RIGHT"];
+    return (g: Game, t: number, slow: boolean) => {
+      const hull = g.leg === 3,
+        left = side < 0;
+      const pass = route(g),
+        p = pressure(g);
+      const seconds = Math.max(
+        0,
+        Math.ceil((pressureLimit - t + g.light) / 1000),
+      );
+      const finished = g.balance === 3,
+        safe = finished || t - g.balanceAt < 2000;
+      const load = safe
+        ? 0
+        : g.light
+          ? Math.min(20, Math.floor(5 + (15 * (t - g.light)) / pressureLimit))
+          : 5;
+      const heat = !g.drift
+        ? 20
+        : Math.max(0, Math.ceil(20 * (1 - (t - g.drift) / 1200)));
+      scale(
+        !g.shared
+          ? "STANDBY"
+          : hull
+            ? safe
+              ? "SHIP LEVEL"
+              : "HULL PRESSURE"
+            : heat
+              ? "ENGINE HEAT"
+              : "ENGINES OFF",
+      );
+      segments.forEach((lamp, i) =>
+        lamp.color.set(
+          !g.shared || i >= (hull ? load : heat)
+            ? "#213232"
+            : i >= 16
+              ? "#f05534"
+              : i >= 10
+                ? "#f4b857"
+                : "#80ddba",
+        ),
+      );
+      title(
+        !g.shared
+          ? left
+            ? "A  /  LEFT STATION"
+            : "B  /  RIGHT STATION"
+          : hull
+            ? left
+              ? "A  /  PRESSURE"
+              : "B  /  PUMPS"
+            : left
+              ? "A  /  SCANNER"
+              : "B  /  STEERING",
+      );
+      top(
+        !g.shared
+          ? "STATION LOCKED"
+          : hull
+            ? safe
+              ? "PRESSURE SAFE"
+              : left
+                ? "HIGH  /  TANK " + (p.tank + 1)
+                : g.radio
+                  ? "INTERCOM  /  " + (p.call + 1)
+                  : "NO CALL"
+            : left
+              ? g.scan
+                ? "CREATURE " + lanes[pass.bird]
+                : g.drift && t - g.drift > 1200
+                  ? "SCANNER READY"
+                  : "ENGINE HEAT"
+              : g.beam
+                ? "ROCK " + lanes[pass.rock]
+                : "ROCK  /  –",
+      );
+      bottom(
+        !g.shared
+          ? "DOOR SEALED"
+          : hull
+            ? finished
+              ? "HULL STABLE"
+              : g.light
+                ? (g.verified ? "VERIFIED" : "LIGHT " + (p.tank + 1)) +
+                  "  /  " +
+                  seconds +
+                  "s"
+                : g.fault && !g.radio
+                  ? "RETRY CALL"
+                  : g.radio
+                    ? "LIGHT PENDING"
+                    : "SIGNAL UNSTABLE"
+            : g.report
+              ? left
+                ? "LOCATION SENT"
+                : "CREATURE " + lanes[pass.bird]
+              : left
+                ? "NOT SENT"
+                : "NO WARNING",
+      );
+      buttons[0](
+        left
+          ? hull
+            ? "SEND CALL"
+            : "SCAN ICE"
+          : hull
+            ? "MATCH"
+            : "CUT ENGINES",
+      );
+      buttons[1](
+        left
+          ? hull
+            ? "FLASH LIGHT"
+            : "SEND LOCATION"
+          : hull
+            ? "MISMATCH"
+            : "FLASH SPOTLIGHT",
+      );
+      indicators.forEach(({ light, label }, i) => {
+        label(hull ? "TANK " + (i + 1) : lanes[i]);
+        const litTank = hull && !safe && p.tank === i;
+        light.color.set(
+          !g.shared
+            ? "#252724"
+            : hull
+              ? safe
+                ? "#78fcc6"
+                : litTank && left
+                  ? "#ff5337"
+                  : litTank && g.light
+                    ? slow ||
+                      t - g.light > 1300 ||
+                      Math.floor((t - g.light) / 340) % 2 === 0
+                      ? "#fffabe"
+                      : "#ba7a2c"
+                    : "#252724"
+              : ((g.report || (left && g.scan)) && pass.bird === i) ||
+                  (!left && g.beam && pass.rock === i)
+                ? "#ff5337"
+                : "#252724",
+        );
+      });
+    };
+  });
   const bird = new T.Group(),
     stone = new T.Group();
   root.add(bird, stone);
@@ -579,14 +766,14 @@ export function build(scene: T.Scene, deck: Deck) {
     plate(
       name,
       x,
-      y - r * 1.63 - 0.019,
+      y - r * 1.63 - (op === "helm" ? 0.003 : 0.019),
       z + 0.006,
-      0.148,
+      op === "duct" ? 0.16 : 0.203,
       0.029,
       "#192023",
       "#e4dbbb",
     );
-    hit(op, x, y, z + 0.104, r * 3.45, r * 3.8);
+    hit(op, x, y - 0.014, z + 0.06, r * 3.75, r * 4.2);
     return index;
   }
   function meter(x: number, y: number, label: string) {
@@ -652,11 +839,17 @@ export function build(scene: T.Scene, deck: Deck) {
     );
     return { pointer, band };
   }
-  const intake = meter(-0.716, 1.207, B ? "DRAFT" : "FLOW"),
+  const intake = meter(-0.716, 1.207, "AIRFLOW"),
     gyro = meter(0.716, 1.207, "GYRO");
-  const trim = knob(-0.465, 1.21, 0.055, B ? "INLET" : "EXHAUST", "trim");
-  const duct = knob(-0.715, 1.026, 0.035, B ? "CALL" : "TRUNK", "duct");
-  const helm = knob(0.464, 1.21, 0.055, B ? "OPTICS" : "COURSE", "helm");
+  const trim = knob(-0.465, 1.21, 0.055, "AIRFLOW DIAL", "trim");
+  const duct = knob(-0.715, 1.026, 0.035, B ? "BELL" : "VENT 1–4", "duct");
+  const helm = knob(
+    0.464,
+    1.21,
+    0.055,
+    B ? "MARK MOON & SUN" : "COURSE",
+    "helm",
+  );
   hit("meter", -0.716, 1.207, z + 0.066, 0.19, 0.19);
   hit("gyro", 0.716, 1.207, z + 0.066, 0.19, 0.19);
   function handle(x: number, op: string, name: string) {
@@ -685,16 +878,14 @@ export function build(scene: T.Scene, deck: Deck) {
       0,
       true,
     );
-    plate(name, x + 0.111, 1.076, z + 0.005, 0.116, 0.029);
-    hit(op, x, 1.039, z + 0.121, 0.12, 0.15);
+    if (name) plate(name, x + 0.111, 1.076, z + 0.005, 0.131, 0.03);
+    hit(op, x + 0.024, 1.039, z + 0.093, 0.17, 0.15);
     return lever;
   }
-  const lever = handle(
-    -0.523,
-    B ? "knock" : "transfer",
-    B ? "SIGNAL" : "DIVERT",
-  );
-  const clamp = handle(0.703, "lock", B ? "SIGHT" : "LOCK");
+  const lever = handle(-0.523, B ? "knock" : "transfer", "");
+  const powerLabel = display(-0.411, 1.07, z + 0.006, 0.153, 0.034);
+  const fanLabel = display(-0.411, 1.026, z + 0.006, 0.153, 0.034);
+  const clamp = handle(0.703, "lock", B ? "MARK" : "LOCK");
   const lamps = [lit("#272523"), lit("#272523"), lit("#272523")];
   const plugs: T.Mesh[] = [];
   for (let i = 0; i < 3; i++) {
@@ -702,7 +893,7 @@ export function build(scene: T.Scene, deck: Deck) {
     cyl(x, 1.043, z + 0.019, 0.023, 0.034, rim, "z");
     ring(x, 1.043, z + 0.036, 0.018, 0.004, gold);
     cyl(x, 1.092, z + 0.007, 0.009, 0.015, lamps[i], "z");
-    plate("L" + (i + 1), x, 0.997, z + 0.004, 0.048, 0.026);
+    plate("#" + (i + 1), x, 0.997, z + 0.004, 0.048, 0.026);
     hit("jack" + (i + 1), x, 1.043, z + 0.052, 0.081, 0.124);
     const cord = new T.CatmullRomCurve3([
       new T.Vector3(x, 1.043, z + 0.03),
@@ -726,14 +917,7 @@ export function build(scene: T.Scene, deck: Deck) {
       ),
     );
   }
-  plate(
-    "SOUND POWERED   /   SPARE PAIRS",
-    0.48,
-    0.966,
-    z + 0.006,
-    0.259,
-    0.016,
-  );
+  plate("GREEN JACK • MATCH PARTNER’S #", 0.48, 0.966, z + 0.006, 0.259, 0.016);
   for (const x of [-0.906, 0.908]) {
     box(x, 1.151, z - 0.166, 0.028, 0.405, 0.39, "#563627", 0.006);
     for (let j = 0; j < 7; j++)
@@ -818,7 +1002,15 @@ export function build(scene: T.Scene, deck: Deck) {
   let last = "";
   function frame(g: Game, t: number, reduced: boolean) {
     const nav = g.reveal && t >= g.reveal,
-      warm = !B && !g.fan;
+      warm = !B && !g.power;
+    panels.forEach((redraw) => redraw(g, t, reduced));
+    if (B) {
+      powerLabel("RING BELL");
+      fanLabel("VENT " + g.trunk);
+    } else {
+      powerLabel(g.fan ? "EXHAUST" : g.power ? "ROUTE POWER" : "CABIN");
+      fanLabel(g.fan ? "FAN ON" : g.power ? "TO FAN" : "POWER");
+    }
 
     crew(g, t);
     lead.visible = !g.cord[deck];
@@ -845,9 +1037,11 @@ export function build(scene: T.Scene, deck: Deck) {
     flood.position.set(0, 2, -7);
     flood.intensity = litNow ? 130 : 0;
     const pulse = reduced ? 0.4 : 0.5 + 0.5 * Math.sin(t * 0.003);
-    main.color.set(warm ? 0xffbb79 : 0x91bcda);
+    main.color.set(warm ? 0xffbb79 : g.balance === 3 ? 0xacdfc4 : 0x91bcda);
     main.intensity = warm ? 3.6 : 2.35;
-    alarm.intensity = (B || !warm ? 1.6 : 0.33) * (1 + pulse);
+    alarm.intensity =
+      (g.balance === 3 ? 0.15 : g.light ? 2.9 : B || !warm ? 1.6 : 0.33) *
+      (1 + pulse);
     redGlow.material.opacity = g.comms ? 0.1 : pulse * 0.85;
     fog.density = g.shared
       ? 0.083
@@ -866,7 +1060,11 @@ export function build(scene: T.Scene, deck: Deck) {
     trim.rotation.z = (50 - m) * 0.045;
     duct.rotation.z = B ? 0.42 : (1.5 - g.duct) * 1.12;
     helm.rotation.z = (-(B ? g.azimuth : g.course) * Math.PI) / 180;
-    lever.position.y = (B ? t - g.knock < 600 : g.fan) ? 1.005 : 1.068;
+    lever.position.y = (B ? t - g.knock < 600 : g.fan)
+      ? 1.005
+      : g.power && !B
+        ? 1.036
+        : 1.068;
     clamp.position.y =
       g.fix || t - Math.max(g.moon, g.sun, g.miss) < 420 ? 1.005 : 1.068;
     plugs.forEach((p, i) => {
@@ -877,84 +1075,96 @@ export function build(scene: T.Scene, deck: Deck) {
           : failed(g, deck) === i + 1
             ? "#fa4826"
             : g.jack[other(deck)] === i + 1
-              ? "#fff29b"
+              ? "#4aff71"
               : "#7ce4bb",
       );
     });
     const remote = g.jack[other(deck)];
-    const rows = g.fix
-      ? [
-          "D6   /   CHART 04",
-          "SENTINEL’S GATE",
-          pad(g.axis) + "   LOCKED",
-          "ICE WALL    •   04",
-        ]
-      : nav
-        ? B
+
+    const rows =
+      g.leg === 3
+        ? [
+            "GATE  /  OUTSIDE",
+            "AETHER   21%",
+            "AZOTH   RISING",
+            g.balance === 3 ? "HULL STABLE" : "PRESSURE HIGH",
+          ]
+        : g.fix
           ? [
-              "OPTICAL REPEATER",
-              pad(g.azimuth) + "   REL",
-              g.moon ? "MOON  " + pad(star(g, false)) : "ASTERN    —",
-              g.sun ? "SUN   " + pad(star(g, true)) : "AHEAD     —",
+              "MAP  /  04",
+              "SENTINEL’S GATE",
+              pad(g.axis) + "   LOCKED",
+              "ICE WALL",
             ]
-          : [
-              "GYRO   " + pad(g.course),
-              "M   " + (g.moon ? "ASK B" : "WAIT"),
-              "S   " + (g.sun ? "ASK B" : "WAIT"),
-              "½ (M−180 + S)",
-            ]
-        : g.comms
-          ? [
-              "D6  /  RESTRICTED",
-              "LAT > 90.00° S",
-              "AETHER   78.4%",
-              "MAG   •   FAIL",
-            ]
-          : g.clear
-            ? [
-                "PAIR TEST   /   SP",
-                "BAD  L" + failed(g, deck),
-                "HERE   " +
-                  (g.jack[deck] || "—") +
-                  "   FAR   " +
-                  (remote || "—"),
-                "MAIN LINE   OPEN",
-              ]
-            : g.fan
+          : nav
+            ? B
               ? [
-                  (g.purge < 50 ? "EXTRACT  " : "FLUSH    ") +
-                    Math.floor(g.purge) +
-                    "%",
-                  (B ? "INLET " : "DRAW  ") + m + " / " + target(g, deck),
-                  stable(g, deck) ? "LOCAL   STEADY" : "LOCAL   ADJUST",
-                  stable(g, other(deck))
-                    ? "FAR     STEADY"
-                    : "FAR     UNSTABLE",
+                  "MARK MOON & SUN",
+                  "SCOPE  " + pad(g.azimuth),
+                  g.moon ? "MOON " + pad(star(g, false)) : "MOON –",
+                  g.sun ? "SUN " + pad(star(g, true)) : "SUN –",
                 ]
-              : B
+              : [
+                  "COURSE " + pad(g.course),
+                  "MOON  " + (g.moon ? "ASK B" : "WAIT"),
+                  "SUN   " + (g.sun ? "ASK B" : "WAIT"),
+                  "SEE PENCIL NOTE",
+                ]
+            : g.comms
+              ? [
+                  "INTERCOM ONLINE",
+                  "GPS ERROR",
+                  "PAST SOUTH POLE",
+                  "COMPASS BROKEN",
+                ]
+              : g.clear
                 ? [
-                    "HALON  /  DECK B",
-                    "TRUNK    " + g.trunk,
-                    "BELL   •   " + g.trunk,
-                    "LINE ISOLATED",
+                    "MATCH GREEN JACK",
+                    "BROKEN  #" + failed(g, deck),
+                    "YOU " +
+                      (g.jack[deck] || "–") +
+                      " PARTNER " +
+                      (remote || "–"),
+                    g.cord[deck] ? "CABLE READY" : "CABLE ON LEFT",
                   ]
-                : [
-                    "HALON  /  DECK B",
-                    "BELL   " +
-                      (!g.knock
-                        ? "—"
-                        : t - g.knock < 2300
-                          ? "• ".repeat(
-                              Math.min(
-                                g.trunk,
-                                1 +
-                                  Math.max(0, Math.floor((t - g.knock) / 490)),
-                              ),
-                            )
-                          : "LATCHED"),
-                    "TRUNK   " + (g.duct || "—"),
-                    t - g.trip < 2400 ? "NO RETURN" : "HOTEL BUS   ON",
-                  ];
+                : g.fan
+                  ? [
+                      "CLEAN AIR " + Math.floor(g.purge) + "%",
+                      "DIAL " + m + " AIM " + target(g, deck),
+                      stable(g, deck) ? "YOU      OK" : "YOU      ADJUST",
+                      stable(g, other(deck))
+                        ? "PARTNER  OK"
+                        : "PARTNER  ADJUST",
+                    ]
+                  : B
+                    ? [
+                        "GAS IN ROOM",
+                        "VENT " + g.trunk,
+                        "BELL × " + g.trunk,
+                        "FAN OFF",
+                      ]
+                    : [
+                        "GAS IN ENGINE ROOM",
+                        "BELL " +
+                          (g.knock
+                            ? "• ".repeat(
+                                Math.min(
+                                  g.trunk,
+                                  1 +
+                                    Math.max(
+                                      0,
+                                      Math.floor((t - g.knock) / 490),
+                                    ),
+                                ),
+                              )
+                            : "–"),
+                        "VENT " + (g.duct || "–"),
+                        g.power
+                          ? "ROUTE POWER TO FAN"
+                          : t - g.trip < 2400
+                            ? "CHECK VENT"
+                            : "CABIN POWER ON",
+                      ];
     const id = rows.join("|");
     if (id !== last) {
       last = id;

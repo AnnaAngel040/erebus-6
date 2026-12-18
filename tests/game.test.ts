@@ -2,94 +2,145 @@ import test from "node:test";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { apply, room, voicePeer } from "../apps/server/rooms";
-import { route, star, failed, type Op } from "../packages/game";
+import {
+  pressure,
+  pressureLimit,
+  route,
+  star,
+  failed,
+  type Op,
+} from "../packages/game";
 for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
-  test("Both operators must recover air, line and bearings " + code, () => {
-    const r = room(code),
-      g = r.game,
-      key = randomUUID();
-    let t = 100000;
-    const op = (id: string, op: Op, value?: number) =>
-      apply(r, id, { op, value }, t);
-    apply(r, "a", { op: "host", token: randomUUID() }, t);
-    op("a", "ready");
-    op("a", "start");
-    assert.equal(g.start, 0);
-    apply(r, "b", { op: "join", token: key }, t);
-    assert.throws(() => apply(r, "c", { op: "join", token: randomUUID() }, t));
-    op("b", "ready");
-    op("a", "start");
-    op("b", "knock");
-    assert.equal(g.knock, 0);
-    for (let i = 0; i < 5; i++) {
-      op("a", "next", i);
-      assert.equal(g.page, i);
-      op("b", "next", i);
-    }
-    op("b", "knock");
-    op("a", "transfer");
-    assert.equal(g.fan, 0);
-    op("a", "duct", g.trunk);
-    op("a", "transfer");
-    assert.equal(g.fan, t);
-    op("b", "trim", 40);
-    assert.equal(g.trim.B, 0);
-    t += 3200;
-    op("a", "trim", 65);
-    op("b", "trim", 40);
-    t += 7200;
-    op("b", "tick");
-    assert.equal(g.purge, 50);
-    t += 7900;
-    op("a", "tick");
-    assert.equal(g.purge, 50);
-    op("a", "trim", 40);
-    op("b", "trim", 65);
-    t += 7200;
-    op("a", "tick");
-    assert.equal(g.clear, t);
-    assert.equal(voicePeer(r, "b"), "");
-    for (const id of ["a", "b"]) {
-      apply(r, id, { op: "pose", pose: [-3, 1, 0] }, t);
-      op(id, "cord");
-    }
-    op("a", "jack", failed(g, "B"));
-    op("b", "jack", failed(g, "B"));
-    assert.equal(g.comms, 0);
-    op("a", "jack", g.good);
-    op("b", "jack", g.good);
-    assert.equal(voicePeer(r, "a"), "b");
-    op("b", "leave");
-    assert.throws(() =>
-      apply(r, "c", { op: "resume", deck: "B", token: randomUUID() }, t),
-    );
-    apply(r, "c", { op: "resume", deck: "B", token: key }, t);
-    assert.equal(voicePeer(r, "b"), "");
-    assert.equal(voicePeer(r, "a"), "c");
-    t += 6900;
-    op("a", "mark", star(g, true));
-    assert.equal(g.sun, 0);
-    op("c", "mark", star(g, false));
-    op("a", "lock");
-    assert.equal(g.fix, 0);
-    op("c", "mark", star(g, true));
-    op("a", "course", g.axis + 1);
-    op("a", "lock");
-    assert.equal(g.fix, 0);
-    op("a", "course", g.axis);
-    op("a", "lock");
-    assert.equal(g.fix, t);
-    t += 3000;
-    op("a", "board");
-    op("c", "board");
-    assert.equal(g.shared, t);
-    for (let i = 0; i < 3; i++) {
-      op("c", "drift");
-      t += 1400;
-      op("a", "scan");
-      op("c", "beam");
-      op("c", "steer", route(g).safe);
-      assert.equal(g.leg, i + 1);
+  test(
+    "Two players complete rescue, navigation, crossing and pressure checks " +
+      code,
+    () => {
+      const r = room(code),
+        g = r.game,
+        key = randomUUID();
+      let t = 100000;
+      const op = (id: string, op: Op, value?: number) =>
+        apply(r, id, { op, value }, t);
+      apply(r, "a", { op: "host", token: randomUUID() }, t);
+      op("a", "ready");
+      op("a", "start");
+      assert.equal(g.start, 0);
+      apply(r, "b", { op: "join", token: key }, t);
+      assert.throws(() =>
+        apply(r, "c", { op: "join", token: randomUUID() }, t),
+      );
+      op("b", "ready");
+      op("a", "start");
+      op("b", "knock");
+      assert.equal(g.knock, 0);
+      for (let i = 0; i < 5; i++) {
+        op("a", "next", i);
+        assert.equal(g.page, i);
+        op("b", "next", i);
+      }
+      op("b", "knock");
+      op("a", "transfer");
+      assert.equal(g.fan, 0);
+      op("a", "duct", g.trunk);
+      op("a", "transfer");
+      assert.equal(g.power, t);
+      assert.equal(g.fan, 0);
+      op("a", "transfer");
+      assert.equal(g.fan, t);
+      op("b", "trim", 40);
+      assert.equal(g.trim.B, 0);
+      t += 3200;
+      op("a", "trim", 65);
+      op("b", "trim", 40);
+      t += 7200;
+      op("b", "tick");
+      assert.equal(g.purge, 50);
+      t += 7900;
+      op("a", "tick");
+      assert.equal(g.purge, 50);
+      op("a", "trim", 40);
+      op("b", "trim", 65);
+      t += 7200;
+      op("a", "tick");
+      assert.equal(g.clear, t);
+      assert.equal(voicePeer(r, "b"), "");
+      for (const id of ["a", "b"]) {
+        apply(r, id, { op: "pose", pose: [-3, 1, 0] }, t);
+        op(id, "cord");
+      }
+      op("a", "jack", failed(g, "B"));
+      op("b", "jack", failed(g, "B"));
+      assert.equal(g.comms, 0);
+      op("a", "jack", g.good);
+      op("b", "jack", g.good);
+      assert.equal(voicePeer(r, "a"), "b");
+      op("b", "leave");
+      assert.throws(() =>
+        apply(r, "c", { op: "resume", deck: "B", token: randomUUID() }, t),
+      );
+      apply(r, "c", { op: "resume", deck: "B", token: key }, t);
+      assert.equal(voicePeer(r, "b"), "");
+      assert.equal(voicePeer(r, "a"), "c");
+      t += 6900;
+      op("a", "mark", star(g, true));
+      assert.equal(g.sun, 0);
+      op("c", "mark", star(g, false));
+      op("a", "lock");
+      assert.equal(g.fix, 0);
+      op("c", "mark", star(g, true));
+      op("a", "course", g.axis + 1);
+      op("a", "lock");
+      assert.equal(g.fix, 0);
+      op("a", "course", g.axis);
+      op("a", "lock");
+      assert.equal(g.fix, t);
       t += 3000;
-    }
-  });
+      op("a", "board");
+      op("c", "board");
+      assert.equal(g.shared, t);
+      op("c", "drift");
+      op("c", "beam");
+      op("c", "beam");
+      assert.equal(g.crash, t);
+      t += 3000;
+      for (let i = 0; i < 3; i++) {
+        op("c", "drift");
+        t += 1400;
+        op("a", "scan");
+        op("c", "beam");
+        op("a", "report");
+        op("c", "steer", route(g).safe);
+        assert.equal(g.leg, i + 1);
+        t += 3000;
+      }
+      op("c", "radio");
+      op("a", "light");
+      assert.equal(g.light + g.radio, 0);
+      op("a", "radio");
+      op("a", "light");
+      t += pressureLimit;
+      op("c", "tick");
+      assert.equal(g.light, 0);
+      for (let i = 0; i < 3; i++) {
+        let { changed, tank, call } = pressure(g);
+        assert.equal(tank !== call, changed);
+        op("a", "radio");
+        op("a", "light");
+        op("c", "pump", tank);
+        assert.equal(g.balance, i);
+        op("c", "compare", Number(!changed));
+        assert.equal(g.verified, 0);
+        op("a", "radio");
+        op("a", "light");
+        op("c", "compare", Number(changed));
+        op("c", "pump", (tank + 1) % 3);
+        assert.equal(g.balance, i);
+        op("a", "radio");
+        op("a", "light");
+        op("c", "compare", Number(changed));
+        op("c", "pump", tank);
+        assert.equal(g.balance, i + 1);
+        t += 2400;
+      }
+    },
+  );

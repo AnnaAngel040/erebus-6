@@ -1,12 +1,12 @@
 # R/V Erebus–6 • Night Watch
 
-A two-player maritime horror game for desktop browsers. The opening starts on Christmas Eve and ends with a sealed bridge, a contaminated engineering compartment and a missing intercom. The current build includes the rescue and celestial navigation and a three-channel marsh crossing. Solo play is deferred.
+A two-player maritime horror game for desktop browsers. The opening starts on Christmas Eve and ends with a sealed bridge, a contaminated engineering compartment and a missing intercom. The current build covers the rescue, finding the ship’s position, crossing the ice and stabilizing the ship at the gate. Solo play is deferred.
 
 ## Play together
 
 Use Chrome or Edge with WebGL 2 and sound enabled. Choose **Host Expedition**, send the invitation to your partner and wait for them to connect to Deck B. A six-character room code works too. Both players select **I’m ready** before Deck A can begin. Anyone holding the invitation can claim the second seat until it fills.
 
-Both players click through each story beat. Drag to look, use WASD to walk, and drag knobs or scroll over them. Click levers and sockets. Right-click to return to the workbench. Escape opens preferences while the session continues. Refresh in the same tab to reclaim your seat. If you lose the tab and its private token, start a new room.
+Both players click through each story beat. Drag to look, use WASD to walk, and drag knobs or scroll over them. Hover over a control for its label. Click levers and jacks. Right-click to return to the workbench, or face forward on the shared bridge. Press Tab to fold or unfold the watch checklist. Escape opens preferences while the session continues. Refresh in the same tab to reclaim your seat. If you lose the tab and its private token, start a new room.
 
 ## Voice and privacy
 
@@ -17,12 +17,13 @@ The game relays mono audio in 100 ms chunks over its existing WebSocket to the o
 <details>
 <summary>Walkthrough for testers · spoilers</summary>
 
-1. Deck B can reach the call bell even while dazed. Press Space. Deck A counts the strikes, sets TRUNK to the same number and pulls DIVERT. A can request a repeat with Space.
-2. Deck A regulates exhaust and Deck B adjusts the inlet. Keep both needles inside their green bands. When the extractor changes to the flush cycle, trim both again. Opening the inlet depends on the draw from A.
-3. Once the air clears, walk left to the spare leads locker on each deck. Press E to take a coil and right-click to return. Each deck sees a different shorted pair. Patch a green socket on the right. A yellow light shows a usable pair selected by your partner. Move the two plugs onto the same intact line.
-4. After GPS fails, B raises the mast optics with R. Sweep using left and right arrows or drag. Shift with arrows or scroll for fine adjustment. Centre the Moon and the pale sun separately and press Space for each. Read both values to A over the repaired line.
-5. A reverses the Moon bearing by subtracting 180 degrees and averages that result with the sun bearing. Set COURSE with the dial or arrow keys and pull LOCK. The chart opens automatically.
-6. Both players unseal the bulkhead. A walks to the port thermal scanner and B to the starboard helm. Cut engines, scan after exhaust clears, and flash the light once to locate the rock. Share the bearings and steer down the remaining channel. Repeat for three reaches. Flashing twice in quick succession attracts a charge.
+1. B rings the bell with Space. A counts the rings and selects the matching vent below the left gauge. Pull the power lever once to disconnect the cabins, then again to start the exhaust fan. A can request a repeat with Space.
+2. Both players drag their airflow dials until the needles are in the green bands. At 50% the bands move. Hold both in green again until the air clears.
+3. Walk left to the spare cable cabinet on each deck. Press E to take a cable and right-click to return. Each deck has a different broken jack. Choose a green jack on the right. Your partner’s number appears on the clipboard and console. Use the number that works for both.
+4. After the compass fails, B opens the scope with R. Turn with the arrow keys or drag. Use Shift with arrows or scroll for fine adjustment. Center the Moon and Sun separately and press Space for each. Give both numbers to A.
+5. A clicks the pencil note, subtracts 180 from the Moon reading, adds the Sun and divides by two. Turn COURSE with the dial or arrow keys and click LOCK. Both players click the map button to open the door.
+6. On the shared bridge, right-click to face forward. A walks to the left scanner and B to the right steering station. B cuts the engines and flashes the spotlight once to locate the rock. A scans after the engines cool and sends the creature’s location. B steers through the remaining path. Repeat three times.
+7. At the gate, A sends a tank number through the ship’s intercom, then flashes a separate wired lamp. B compares the received number with the lamp, chooses Match or Mismatch and drains the lit tank within 22 seconds. Mistakes reset this attempt. Complete all three tanks to stabilize the hull. The interference is scripted and affects only the ship’s tank calls. It leaves player speech and chat untouched.
 
 These puzzle rules are fictional. They do not describe real emergency or navigation procedures.
 
@@ -36,7 +37,7 @@ For different networks, install [cloudflared](https://developers.cloudflare.com/
 
 ## Tests
 
-- `npm test` checks seat ownership, airflow interlocks, seat recovery, voice routing and gyro fixes.
+- `npm test` checks seat ownership, airflow interlocks, seat recovery, voice routing, course calculations, ice crossings and pressure failures.
 - `node tests/play.mjs` runs two Chrome contexts with simulated microphones against the running server. Pass an HTTPS base URL as the first argument to test a public deployment. Chrome must be installed. Screenshots go to test-results.
 - `npm run synth` builds the client and produces the AWS CloudFormation template in cdk.out.
 

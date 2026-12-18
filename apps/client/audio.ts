@@ -82,6 +82,10 @@ function tone(
   o.start(t);
   o.stop(t + length);
 }
+export function checkSound() {
+  tone(950, 490, 0.075, 0.095, "triangle");
+  tone(740, 745, 0.23, 0.07, "sine", master, 0.035);
+}
 export function click() {
   tone(620, 220, 0.09, 0.08, "triangle");
   tone(130, 40, 0.14, 0.15);
@@ -138,6 +142,18 @@ export function sound(g: Game | undefined, d: Deck) {
   if (prev) {
     if (prev.page !== g.page && g.page === 2) impact(1.8);
     if (prev.crash !== g.crash) impact(1);
+    if (prev.leg !== 3 && g.leg === 3) {
+      impact(2);
+      tone(126, 45, 2.1, 0.11);
+    }
+    if (prev.radio !== g.radio && g.radio) {
+      tone(410, 270, 0.21, 0.07, "triangle");
+      tone(614, 510, 0.16, 0.06, "sine", master, 0.15);
+    }
+    if (prev.balance !== g.balance && g.balance === 3) {
+      tone(196, 196, 2, 0.07);
+      tone(294, 294, 2.2, 0.05, "sine", master, 0.22);
+    }
     if (prev.comms !== g.comms) pa("fault");
     if (prev.fix !== g.fix) pa("breach");
     if (prev.purge < 50 && g.purge >= 50) {
@@ -160,15 +176,9 @@ export function sound(g: Game | undefined, d: Deck) {
         tone(482, 390, 0.23, 0.11, "sine", master, i * 0.49, 0.6);
       }
     }
-    if (
-      prev.clear !== g.clear ||
-      prev.comms !== g.comms ||
-      prev.sun !== g.sun ||
-      prev.moon !== g.moon
-    ) {
-      tone(701, 701, 0.25, 0.05);
-      tone(955, 955, 0.32, 0.06, "sine", master, 0.18);
-    }
+    if (prev.light !== g.light && g.light)
+      tone(350, 290, 0.16, 0.07, "triangle");
+    if (prev.faultAt !== g.faultAt && g.faultAt) impact(0.6);
     if (prev.miss !== g.miss || prev.trip !== g.trip)
       tone(125, 110, 0.45, 0.08, "sawtooth");
     if (prev.fix !== g.fix) {

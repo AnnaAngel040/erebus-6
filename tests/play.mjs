@@ -64,7 +64,11 @@ try {
   await a.getByText("Begin expedition").click();
 
   await b.locator(".cinema").waitFor();
+  await b.waitForTimeout(850);
   await snap(b, "opening");
+  await a.keyboard.press("Tab");
+  await a.locator(".folded").waitFor({ timeout: 2000 });
+  await a.keyboard.press("Tab");
   for (let i = 0; i < 5; i++) {
     await a.locator(".cinema button:enabled").click();
     await b.locator(".cinema button:enabled").click();
@@ -77,6 +81,11 @@ try {
   await a.mouse.click(502, 323, { button: "right" });
   await b.mouse.click(502, 323, { button: "right" });
   await a.waitForTimeout(1200);
+  await a.mouse.move(166, 370);
+  await a
+    .locator(".controlTip")
+    .filter({ hasText: "Vent" })
+    .waitFor({ timeout: 3000 });
   await snap(a, "focus");
   await snap(b, "bfocus");
 
@@ -98,8 +107,10 @@ try {
     await p.mouse.up();
     await p.waitForTimeout(300);
   };
-  for (let i = 0; i < state.trunk; i++) await point(a, 177, 352);
+  for (let i = 0; i < state.trunk; i++) await point(a, 166, 370);
   await wait(() => state.duct === state.trunk, "trunk");
+  await point(a, 246, 354);
+  await wait(() => state.power, "cabin power");
   await point(a, 246, 354);
   await wait(() => state.awake, "transfer");
   await drag(a, 282, 267, 91);
@@ -185,7 +196,6 @@ try {
   await wait(() => state.fix, "lock");
   await b.waitForTimeout(3200);
   for (const p of [a, b]) {
-    await p.keyboard.press("m");
     await p.locator(".chart").waitFor({ timeout: 3000 });
   }
   await a.waitForTimeout(1200);
@@ -195,7 +205,86 @@ try {
   await a.keyboard.press("Space");
   await snap(b, "together");
   await snap(a, "partner");
-  console.log("Both operators reached Sentinel’s Gate");
+
+  for (const p of [a, b]) {
+    const key = p === a ? "a" : "d",
+      seat = p === a ? "A" : "B";
+    await p.mouse.click(502, 323, { button: "right" });
+    await p.keyboard.down(key);
+    await wait(() => Math.abs(state.pose[seat][0]) > 1.86, "reach console");
+    await p.keyboard.up(key);
+    await p.waitForTimeout(900);
+    await snap(p, "station" + seat);
+  }
+  const panel = async (p, index) => {
+    const [x, z] = state.pose[p === a ? "A" : "B"],
+      lane = index >= 2;
+    const xx =
+      (p === a ? -2.11 : 2.11) +
+      (lane ? (index - 3) * 0.32 : (index - 0.5) * 0.46);
+    const dz = z + (lane ? 0.46 : 0.49),
+      dy = 1.53 - (lane ? 0.7 : 0.978);
+    const rx =
+      512 + (532 * (xx - x)) / (dz * Math.cos(0.366) + dy * Math.sin(0.366));
+    const ry = 320 + 532 * Math.tan(Math.atan2(dy, dz) - 0.366);
+    await p.mouse.move(rx, ry);
+    await p.waitForTimeout(120);
+    console.log(await p.locator(".controlTip").allTextContents());
+    await point(p, rx, ry);
+  };
+  for (let i = 0; i < 3; i++) {
+    await panel(b, 0);
+    await wait(() => state.drift, "engines");
+    await a.waitForTimeout(1450);
+    await panel(a, 0);
+    await wait(() => state.scan, "scan");
+    await panel(a, 1);
+    await wait(() => state.report, "report");
+    await panel(b, 1);
+    await wait(() => state.beam, "beam");
+    if (!i) await snap(b, "steer");
+    const visible = await b
+      .locator(".reading")
+      .filter({
+        hasText: /Rock (LEFT|CENTER|RIGHT) +\/ +Creature (LEFT|CENTER|RIGHT)/,
+      })
+      .innerText({ timeout: 4000 });
+    const lanes = ["LEFT", "CENTER", "RIGHT"];
+    const safe = lanes.findIndex((lane) => !visible.includes(lane));
+    if (lanes.filter((l) => visible.includes(l)).length !== 2)
+      throw Error("Incomplete hazard readout: " + visible);
+    await panel(b, 2 + safe);
+    await wait(() => state.leg === i + 1, "leg");
+    await a.waitForTimeout(2350);
+  }
+  for (let i = 0; i < 3; i++) {
+    await panel(a, 0);
+    await wait(() => state.radio, "radio");
+    await panel(a, 1);
+    await wait(() => state.light, "light");
+    if (!i) {
+      await snap(b, "pressureB");
+      await snap(a, "pressureA");
+    }
+    const readings = b
+      .locator(".reading")
+      .filter({ hasText: /Call [123] +\/ +Light [123]/ });
+    const visible = await readings.innerText({ timeout: 3000 });
+    const [call, light] = visible.match(/[123]/g).map(Number);
+    await panel(b, Number(call !== light));
+    await wait(() => state.verified, "confirmed");
+    const tank = light - 1;
+    await panel(b, tank + 2);
+    await wait(() => state.balance === i + 1, "balanced");
+    await a.waitForTimeout(2350);
+  }
+  for (const p of [a, b])
+    await p
+      .locator(".reading")
+      .filter({ hasText: "WATCH COMPLETE" })
+      .waitFor({ timeout: 2400 });
+  await snap(b, "stable");
+  console.log("Both players completed all four tasks");
 } finally {
   await browser.close();
 }

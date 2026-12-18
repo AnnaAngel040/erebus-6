@@ -217,7 +217,7 @@ function App() {
                   </button>
                 </div>
                 <div className="crew">
-                  A　OPERATIONS　{" "}
+                  A　BRIDGE　{" "}
                   {d === "A"
                     ? "YOU"
                     : g.online.A
@@ -317,9 +317,10 @@ function App() {
               　Reduce motion and flashing
             </label>
             <p>
-              Drag to look. WASD to move. Drag or scroll over dials. Hold T to
-              speak after line repair. Voice passes through the room server
-              without recording. Enter opens text. Both decks stay live.
+              Tab shows or hides the checklist. Drag to look. WASD to move.
+              Right-click to return to your desk. Drag or scroll over dials.
+              Hold T to speak after line repair. Voice passes through the room
+              server without recording. Enter opens text. Both decks stay live.
             </p>
             {g && <button onClick={exit}>Leave expedition</button>}
             <button className="primary" onClick={() => M("")}>

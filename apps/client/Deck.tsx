@@ -36,22 +36,27 @@ function Controls(props: Props) {
       wasDown = false;
     const ray = new Raycaster(),
       mouse = new Vector2();
-    function pick(e: PointerEvent) {
+    function pick(e?: PointerEvent) {
       const b = el.getBoundingClientRect();
-      mouse.set(
-        ((e.clientX - b.left) / b.width) * 2 - 1,
-        1 - ((e.clientY - b.top) / b.height) * 2,
-      );
+      if (!e) mouse.set(0, 0);
+      else
+        mouse.set(
+          ((e.clientX - b.left) / b.width) * 2 - 1,
+          1 - ((e.clientY - b.top) / b.height) * 2,
+        );
       ray.setFromCamera(mouse, camera);
       over = ray.intersectObjects(room.hits)[0]?.object.userData.op || "";
       latest.current.hover(over);
       el.style.cursor = over ? "pointer" : "grab";
     }
     function focus() {
-      x = 0;
-      z = 0.625;
+      if (!useWire.getState().game?.shared) {
+        x = 0;
+        z = 0.625;
+      }
       yaw = 0;
       pitch = -0.35;
+      over = "";
       latest.current.hover("");
     }
     function start(e: PointerEvent) {
@@ -69,6 +74,7 @@ function Controls(props: Props) {
       last = 0;
     }
     function move(e: PointerEvent) {
+      if (latest.current.paused) return;
       if (down) {
         if (Math.abs(px - e.clientX) + Math.abs(py - e.clientY) > 3)
           drag = true;
@@ -84,6 +90,7 @@ function Controls(props: Props) {
           return;
         }
         if (drag) {
+          over = "";
           latest.current.hover("");
           yaw -= (e.clientX - px) * 0.004;
           pitch = MathUtils.clamp(
@@ -102,6 +109,7 @@ function Controls(props: Props) {
       keys.clear();
     }
     function up(e: PointerEvent) {
+      if (drag && !latest.current.paused) pick(e);
       if (!drag && down && !latest.current.paused) {
         pick(e);
         if (over === "meter") focus();
@@ -117,7 +125,11 @@ function Controls(props: Props) {
 
       if (e.code === "KeyE") {
         const g = useWire.getState();
-        if (g.game?.clear && !g.game.cord[g.deck]) {
+        if (
+          g.game?.clear &&
+          !g.game.cord[g.deck] &&
+          g.game.pose[g.deck][0] < -2.1
+        ) {
           latest.current.onUse("cord");
           return;
         }
@@ -139,6 +151,13 @@ function Controls(props: Props) {
         last = now();
       }
     }
+    function leave() {
+      if (!down) {
+        over = "";
+        latest.current.hover("");
+      }
+    }
+    el.addEventListener("pointerleave", leave);
     el.addEventListener("wheel", scroll);
     function block(e: Event) {
       e.preventDefault();
@@ -175,10 +194,7 @@ function Controls(props: Props) {
       const v = Math.min(0.08, dt) * (downB ? 0 : 1.9),
         side = +keys.has("KeyD") - +keys.has("KeyA"),
         forward = +keys.has("KeyW") - +keys.has("KeyS");
-      if (side || forward) {
-        over = "";
-        p.hover("");
-      }
+
       x = MathUtils.clamp(
         x + v * (Math.cos(yaw) * side - Math.sin(yaw) * forward),
         -3.25,
@@ -227,10 +243,15 @@ function Controls(props: Props) {
         downB ? -0.064 : shake,
         "YXZ",
       );
+      if (!p.paused && (side || forward || (drag && !held))) {
+        camera.updateMatrixWorld();
+        pick();
+      }
       room.frame(g, t, slow);
     };
     return () => {
       room.dispose();
+      el.removeEventListener("pointerleave", leave);
       el.removeEventListener("wheel", scroll);
       el.removeEventListener("pointerdown", start);
       el.removeEventListener("pointermove", move);

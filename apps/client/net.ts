@@ -95,7 +95,7 @@ export function connect(op: "host" | "join" | "resume", code?: string) {
     } else
       update({
         busy: false,
-        error: "No carrier. Check the server connection.",
+        error: "Connection lost. Check your network.",
       });
   };
 }
