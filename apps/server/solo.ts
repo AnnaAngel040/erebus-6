@@ -61,8 +61,11 @@ export function bot(g: Game, t: number) {
     else if (!g.beam && t - g.drift > 1800) doIt("beam");
     else if (g.report && g.beam && t - g.report > 1300)
       doIt("steer", route(g).safe);
-  } else if (g.balance === 3) doIt("hatch");
-  else if (g.light && t - g.light > 2000) {
+  } else if (g.balance === 3) {
+    if (!g.hatch.B) doIt("hatch");
+    else if (!g.records[5]) doIt("inspect", 5);
+    else if (g.suit.A.vote) doIt("verdict", g.suit.A.vote);
+  } else if (g.light && t - g.light > 2000) {
     if (!g.verified) doIt("compare", Number(pressure(g).changed));
     else if (t - g.verified > 1700) doIt("pump", pressure(g).tank);
   }

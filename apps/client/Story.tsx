@@ -13,15 +13,15 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
   add(g.start, "holiday", 100, 5700);
   add(g.start, "maren", 5900);
   add(g.start, "ellis", 10900);
-  add(g.start, "shelf", 17400);
-  add(g.start, "lock", 22300);
+  add(g.sampleDue, "shelf", 0);
+  add(g.sampleDue, "lock", 4900);
   add(g.wake, "seal", 2900);
   add(g.wake, d === "B" ? "breath" : "rescue", 7300);
   if (d === "B") add(g.awake, "air");
   if (d === "A") add(g.clear, "cable");
   add(g.comms, "fault");
   add(g.comms, "siphon", 4300, 5500);
-  add(g.comms, "pull", 9900, 6600);
+  add(g.comms, "pull", 9900, 8200);
   add(g.sun, "sun", 0, 5500);
   add(g.fix, "gate");
   add(g.fix, "jonas", 3350, 5600);
@@ -37,8 +37,14 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
   }
   if (g.sealed) add(Math.max(g.sealed, g.legAt + 10700), "lamp", 0, 5700);
   if (g.balance === 3) add(g.balanceAt, "ground", 0, 7300);
-  add(g.end, "trees", 0, 2200);
-  add(g.end, "cliffs", 2200, 2800);
+  add(g.split, "trees", 0, 5400);
+  add(g.split, "cliffs", 5500, 5300);
+  add(g.records[0], "chartroom", 0, 6200);
+  add(g.records[1], "core", 0, 5200);
+  add(g.records[d === "A" ? 4 : 5], "echo", 400, 7200);
+  add(g.records[d === "A" ? 6 : 7], "sundial", 150, 6500);
+  add(g.records[8], "roster", 0, 5300);
+  add(g.end, "signal", 0, 4800);
   const [at, id, length] = cues.sort((a, b) => b[0] - a[0])[0] || [
     0,
     "holiday",

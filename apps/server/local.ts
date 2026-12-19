@@ -8,7 +8,7 @@ import { apply, code, room, voicePeer, type Room } from "./rooms";
 
 const files = new Map<string, Buffer>();
 for (const path of readdirSync("dist", { recursive: true, encoding: "utf8" })) {
-  if (/\.(html|js|css|png|webp|wav|woff2|mp3|svg)$/.test(path))
+  if (/\.(html|js|css|glb|jpg|png|webp|wav|woff2|mp3|svg)$/.test(path))
     files.set("/" + path.replaceAll("\\", "/"), readFileSync("dist/" + path));
 }
 const mime: Record<string, string> = {
@@ -18,6 +18,8 @@ const mime: Record<string, string> = {
   ".woff2": "font/woff2",
   ".wav": "audio/wav",
   ".webp": "image/webp",
+  ".glb": "model/gltf-binary",
+  ".jpg": "image/jpeg",
   ".png": "image/png",
   ".mp3": "audio/mpeg",
   ".svg": "image/svg+xml",

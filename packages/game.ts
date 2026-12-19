@@ -1,9 +1,14 @@
+import { area, found, investigate, suit, updateField } from "./field";
 import { near, walk, sign, exitZ } from "./ship";
 import { z } from "zod";
 export type Deck = "A" | "B";
 export const other = (d: Deck): Deck => (d === "A" ? "B" : "A");
 export const request = z.object({
   op: z.enum([
+    "inspect",
+    "lamp",
+    "decoy",
+    "verdict",
     "cord",
     "card",
     "check",
@@ -55,8 +60,8 @@ export const request = z.object({
   value: z.number().int().min(0).max(359).optional(),
   pose: z
     .tuple([
-      z.number().min(-15).max(15),
-      z.number().min(0).max(28),
+      z.number().min(-83).max(83),
+      z.number().min(-47).max(33),
       z.number().min(-3.15).max(3.15),
     ])
     .optional(),
@@ -70,6 +75,10 @@ export const diff = (a: number, b: number) => wrap(a - b + 180) - 180;
 export function initial(code: string) {
   const seed = Array.from(code).reduce((a, c) => a * 31 + c.charCodeAt(0), 0);
   return {
+    suit: { A: suit(), B: suit() },
+    records: Array<number>(9).fill(0),
+    split: 0,
+    sampleDue: 0,
     cord: { A: false, B: false },
     solo: false,
     botAt: 0,
@@ -153,7 +162,9 @@ export const star = (g: Game, sun: boolean) =>
   sun ? g.axis + g.offset : g.axis + 180 - g.offset;
 export function advance(g: Game, t: number) {
   if (!g.start) return;
-  if (!g.wake && t - g.start >= (g.checked.A && g.checked.B ? INTRO : 30000)) {
+  if (!g.sampleDue && g.checked.A && g.checked.B)
+    g.sampleDue = Math.max(g.start + INTRO - 9800, t);
+  if (!g.wake && g.sampleDue && t >= g.sampleDue + 9800) {
     g.wake = t;
     g.pose = { A: [-1.5, 1, 0], B: [-2, 24.1, 0] };
   }
@@ -167,16 +178,13 @@ export function advance(g: Game, t: number) {
     near(g, "A", g.pose.B[0], g.pose.B[1], 3)
   )
     g.met = t;
-  if (g.leg === 1 && g.drift && t - g.drift > 13500) {
-    g.crash = t;
-    g.report = g.drift = g.scan = g.beam = 0;
-  }
   if (g.leg === 2 && !g.sealed && g.pose.B[1] >= 20 && g.pose.A[1] < 12.5)
     g.sealed = t;
   for (const d of ["A", "B"] as const)
     if (g.hatch[d] && !g.outside[d] && g.pose[d][0] * sign(d) > 11.8)
       g.outside[d] = t;
-  if (!g.end && g.outside.A && g.outside.B) g.end = t + 3800;
+  if (!g.split && g.outside.A && g.outside.B) g.split = t;
+  for (const d of ["A", "B"] as const) updateField(g, d, t);
   if (g.light && t - g.light >= pressureLimit && g.online.A && g.online.B)
     resetPressure(g, t, "Pressure too high • safety valve opened");
   if (!g.fan || g.clear) return;
@@ -233,14 +241,34 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
       });
     return;
   }
+  const f = g.suit[d];
+  if (g.end || (f.rescue && t - f.rescue < 2400)) return;
+  if (op === "inspect" && v !== undefined && v < 9) investigate(g, d, v, t);
+  if (op === "lamp") f.torch = !f.torch;
+  if (op === "decoy" && g.split && t - g.suit[other(d)].distract >= 38000)
+    g.suit[other(d)].distract = t;
+  if (
+    op === "verdict" &&
+    (v === 1 || v === 2) &&
+    g.outside[d] &&
+    found(g, d) &&
+    area(g, d).camp === 2 &&
+    near(g, d, 75 * sign(d), exitZ(d), 2.55)
+  ) {
+    f.vote = v;
+    if (g.solo && d === "A" && g.suit.B.vote) g.suit.B.vote = v;
+    if (g.suit.A.vote && g.suit.B.vote) g.end = t;
+  }
   if (op === "card") g.card[d] = true;
   if (
     op === "pose" &&
     a.pose &&
     (!g.wake || (t - g.wake > 3200 && (!b || g.awake))) &&
     walk(g, d, a.pose[0], a.pose[1])
-  )
+  ) {
     g.pose[d] = a.pose;
+    if (a.value === 1 && g.outside[d]) f.noise = t + 1200;
+  }
   if (!g.wake) {
     if (op === "check" && atPanel(g, d)) g.checked[d] = true;
     return;
@@ -414,7 +442,7 @@ export function route(g: Game) {
   return { safe, bird, rock: 3 - safe - bird };
 }
 
-export const pressureLimit = 22000;
+export const pressureLimit = 90000;
 export function pressure(g: Game) {
   const tank = (g.axis + g.balance * (1 + (g.trunk % 2))) % 3;
   const changed = (g.balance + g.trunk) % 2 === 0;

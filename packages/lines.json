@@ -43,7 +43,7 @@
   ],
   "pull": [
     "Maren",
-    "An Aether siphon. Earth's losing pressure into Atlas. That's what knocked us out and dragged us south."
+    "It's like opening a hatch. The air rushed through the break and we went with it. The chart calls the other side Atlas."
   ],
   "sun": [
     "Ellis",
@@ -73,19 +73,46 @@
   ],
   "rush": [
     "Maren",
-    "Ellis, get below! Under twenty-five percent the Azoth bends everything. Even our voices."
+    "I'll stay up here. Get down to the tanks. Ellis? Why can I hear two of you?"
   ],
   "lamp": [
     "Ellis",
-    "The door's jammed again. Flash the wired lamp. I'll trust that over the radio."
+    "That voice just called me by my father's name. Use the lights above the tanks. I'll watch for them."
   ],
   "ground": [
     "Cabin OS",
     "Grounded outside Breach zero four. Aether twelve percent. Exterior pressure equalized. Manual exit unlocked."
   ],
-  "trees": ["Maren", "Ellis... are you seeing these trees? The ice is gone—"],
+  "trees": [
+    "Maren",
+    "Ellis, I can see trees past the ice. There's a whole coast out there."
+  ],
   "cliffs": [
     "Ellis",
-    "What trees?! Maren, there's nothing here but black cliffs and something under the hull—"
+    "What trees? I've got black cliffs. Something just passed under the hull."
+  ],
+  "core": [
+    "Ellis",
+    "That leaf was still green. How long ago did we take this sample?"
+  ],
+  "chartroom": [
+    "Maren",
+    "Look at the corrections on this chart. Someone drew the Wall over a shipping lane."
+  ],
+  "echo": [
+    "Survey 03",
+    "Keep the lamp off out there. If it turns its head, get behind a rock. Walk. Don't run."
+  ],
+  "roster": [
+    "Maren",
+    "This one's my signature. Even the smudge. I was eight when they sailed."
+  ],
+  "sundial": [
+    "Ellis",
+    "Three clocks, all set for noon. Earth. Atlas. Akupara. Who built this place?"
+  ],
+  "signal": [
+    "Survey 03",
+    "If anyone hears this, please send help. Two people will do."
   ]
 }

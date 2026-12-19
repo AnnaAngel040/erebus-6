@@ -1080,3 +1080,228 @@ kbd {
   padding: 7px 12px;
   pointer-events: none;
 }
+
+.ledger,
+.transmit {
+  position: absolute;
+  z-index: 14;
+  inset: 10% 0 auto;
+  margin: auto;
+  width: min(810px, 93vw);
+  display: flex;
+  background: #d3c8ad;
+  color: #27281f;
+  box-shadow: 0 15px 60px #000a;
+  border-radius: 4px;
+  max-height: 80%;
+  overflow: auto;
+  text-align: left;
+}
+.ledger nav {
+  background: #282a25;
+  color: #e1d7c1;
+  flex: 0 0 31%;
+  padding: 24px 12px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  overflow: auto;
+}
+.ledger article {
+  padding: 28px 5%;
+  overflow: auto;
+  flex: 1;
+  background:
+    repeating-linear-gradient(0deg, #8066410a 0 1px, transparent 2px 25px),
+    linear-gradient(90deg, #816f5238, transparent 6%);
+}
+.ledger h2,
+.transmit h2 {
+  font: italic 31px Georgia;
+  letter-spacing: -0.03em;
+  margin: 26px 0 15px;
+  text-transform: none;
+}
+.ledger p,
+.transmit p {
+  font: 17px/1.48 Georgia;
+  max-width: 46ch;
+  color: #23271e;
+  margin: 0 0 22px;
+}
+.ledger button,
+.transmit button {
+  font:
+    13px/1.35 "IBM Plex Mono",
+    monospace;
+  padding: 7px 9px;
+  background: none;
+  color: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: left;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+.ledger button.selected,
+.ledger button:hover,
+.transmit button:hover {
+  background: #af83483b;
+}
+.ledger b,
+.ledger small,
+.transmit small {
+  font:
+    11px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.09em;
+}
+.ledger nav b,
+.ledger nav small {
+  padding: 10px 9px;
+}
+.ledger article button {
+  float: right;
+  color: #893528;
+}
+.transmit {
+  display: block;
+  padding: 32px;
+  width: min(505px, 90vw);
+  inset: 22% 0 auto;
+}
+.transmit button {
+  display: block;
+  border-top: 1px solid #544a3950;
+  width: 100%;
+}
+.thermo {
+  position: absolute;
+  right: 19px;
+  top: 67px;
+  font:
+    11px/1.7 "IBM Plex Mono",
+    monospace;
+  text-align: right;
+  color: #e3f5ff;
+  pointer-events: none;
+  text-shadow: 0 1px 4px #000;
+  background: #05132385;
+  padding: 10px 14px;
+  border-right: 2px solid #c6dcdf77;
+}
+.thermo span {
+  display: block;
+  margin: 4px 0 6px auto;
+  height: 2px;
+  background: #ffd6a0;
+}
+.exposure,
+.lostIce {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse, transparent 40%, #92bbdebb);
+  z-index: 4;
+}
+.lostIce {
+  display: grid;
+  place-items: center;
+  color: #b1c7da;
+  background: #030a0f;
+}
+.play .glass {
+  background: radial-gradient(
+    ellipse 84% 80% at 50% 47%,
+    transparent 34%,
+    #04101b38 78%,
+    #01060be0 108%
+  );
+  pointer-events: none;
+}
+.titleEnd p {
+  width: min(620px, 88vw);
+  margin: 0 auto 1rem;
+  line-height: 1.6;
+}
+@media (max-width: 650px) {
+  .ledger article {
+    padding: 12px;
+  }
+  .ledger nav {
+    padding: 6px;
+  }
+  .ledger h2 {
+    font-size: 22px;
+  }
+  .ledger p {
+    font-size: 14px;
+  }
+  .ledger button {
+    font-size: 11px;
+  }
+  .thermo {
+    top: auto;
+    bottom: 55px;
+    font-size: 10px;
+  }
+}
+
+.play:has(.ledger) .dialogue {
+  z-index: 15;
+  bottom: 1.5%;
+  max-width: 87vw;
+}
+.play:has(.ledger) .moves,
+.play:has(.ledger) .controlTip,
+.play:has(.ledger) .voice {
+  visibility: hidden;
+}
+.cover {
+  z-index: 21;
+}
+
+.ledger article small,
+.transmit small {
+  color: #644e39;
+}
+.ledger nav button,
+.ledger article button,
+.transmit button {
+  height: auto;
+  margin: 0;
+}
+.ledger nav button {
+  padding: 6px 8px;
+}
+.ledger nav {
+  gap: 2px;
+  padding: 16px 12px;
+}
+.ledger nav button:disabled {
+  color: #b9b4a9;
+  opacity: 0.79;
+}
+.play:has(.ledger) .thermo {
+  visibility: hidden;
+}
+.ledger article {
+  width: auto;
+  min-height: 0;
+  min-width: 0;
+  max-height: 78vh;
+}
+.ledger article p {
+  max-width: 47ch;
+}
+.ledger nav small {
+  margin: 0;
+}
+.transmit button {
+  padding: 12px 7px;
+}
+.transmit button:hover {
+  color: #1e211d;
+}

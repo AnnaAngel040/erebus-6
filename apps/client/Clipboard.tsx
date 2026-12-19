@@ -8,7 +8,6 @@ import {
   star,
   route,
   pressure,
-  pressureLimit,
 } from "../../packages/game";
 import { checkSound } from "./audio";
 
@@ -19,6 +18,34 @@ type Sheet = { key: string; title: string; items: Item[]; reading: string };
 export function sheet(g: Game, d: Deck, t: number): Sheet {
   const b = d === "B",
     p = other(d);
+  if (g.outside[d]) {
+    const f = g.suit[d];
+    return {
+      key: "shore",
+      title: b ? "LEVIATHAN’S GATE" : "THOTH   /   THE MOVING COAST",
+      items: [
+        [
+          "Read the tape at the first amber shelter",
+          g.records[b ? 5 : 4],
+          "Tape copied",
+        ],
+        [
+          "Read the weather log if you can",
+          g.records[b ? 7 : 6],
+          "Log recovered",
+        ],
+        [
+          "Follow the red cable into the Wall if you dare",
+          g.records[8],
+          "Roster copied",
+        ],
+        ["Reach the radio mast and choose", f.vote, "Radio set"],
+      ],
+      reading: f.vote
+        ? "Waiting for the other transmission"
+        : "Warm up at lamps • Walk in the dark",
+    };
+  }
   if (!g.wake)
     return {
       key: "watch",
@@ -29,10 +56,20 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
           true,
           "On watch",
         ],
-        ["Read the Christmas card", g.card[d], "Card read"],
-        ["Run the midnight sample check", g.checked[d], "Sample logged"],
+        ["Read the card on the sample panel", g.card[d], "Card read"],
+        [
+          b
+            ? "Optional • Read the roll behind the diesel"
+            : "Optional • Check the galley slip by the tree",
+          g.records[b ? 3 : 2],
+          "Watch notes",
+        ],
+        ["Run sample when ready to leave", g.checked[d], "Sample logged"],
       ],
-      reading: "R/V EREBUS–6    •    ROSS ICE SHELF",
+      reading:
+        g.checked[d] && !g.checked[p]
+          ? "Waiting for the other sample"
+          : "R/V EREBUS–6    •    ROSS ICE SHELF",
     };
   if (!g.reveal || t < g.reveal) {
     const rings = g.knock
@@ -202,30 +239,24 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
       reading:
         g.leg === 1 && !cleared && t - g.legAt < 9000
           ? "SURVEY 03  /  TAPE PLAYING"
-          : g.leg === 1 && g.drift
-            ? Math.ceil((13500 - t + g.drift) / 1000) +
-              "s   Rock " +
-              (g.beam ? directions[r.rock] : "–") +
-              "  Creature " +
-              (g.report ? directions[r.bird] : "–")
-            : cleared
-              ? "SHIP CLEAR   /   " + n + " OF 2"
-              : t - g.crash < 3000
-                ? "Impact  ·  Engines restarted"
-                : b
-                  ? "Rock " +
-                    (g.beam ? directions[r.rock] : "–") +
-                    "  /  Creature " +
-                    (g.report ? directions[r.bird] : "–")
-                  : g.scan
-                    ? "Creature " +
-                      directions[r.bird] +
-                      (g.report ? "  ·  SENT" : "  ·  NOT SENT")
-                    : g.drift
-                      ? t - g.drift > 1200
-                        ? "Scanner ready"
-                        : "Cooling scanner…"
-                      : "Scanner blocked by engine heat",
+          : cleared
+            ? "SHIP CLEAR   /   " + n + " OF 2"
+            : t - g.crash < 3000
+              ? "Impact  ·  Engines restarted"
+              : b
+                ? "Rock " +
+                  (g.beam ? directions[r.rock] : "–") +
+                  "  /  Creature " +
+                  (g.report ? directions[r.bird] : "–")
+                : g.scan
+                  ? "Creature " +
+                    directions[r.bird] +
+                    (g.report ? "  ·  SENT" : "  ·  NOT SENT")
+                  : g.drift
+                    ? t - g.drift > 1200
+                      ? "Scanner ready"
+                      : "Cooling scanner…"
+                    : "Scanner blocked by engine heat",
     };
   }
   if (!g.sealed)
@@ -235,7 +266,7 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
       items: [
         ["Check the pressure alarm", true, "Shockwave"],
         ["Maren • Stay on the bridge", g.pose.A[1] < 4, "On bridge"],
-        ["Ellis • Run downstairs to the tanks", g.sealed, "Sealed"],
+        ["Ellis • Go downstairs to the tanks", g.sealed, "Sealed"],
       ],
       reading: "BALLAST PIPE RUPTURE",
     };
@@ -304,19 +335,8 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
           ? "Call " +
             (g.radio ? call + 1 : "–") +
             "  /  Light " +
-            (g.light ? tank + 1 : "–") +
-            (g.light
-              ? "   ·   " +
-                Math.max(0, Math.ceil((pressureLimit - t + g.light) / 1000)) +
-                "s"
-              : "")
-          : "High pressure  /  Tank " +
-            (tank + 1) +
-            (g.light
-              ? "   ·   " +
-                Math.max(0, Math.ceil((pressureLimit - t + g.light) / 1000)) +
-                "s"
-              : ""),
+            (g.light ? tank + 1 : "–")
+          : "High pressure  /  Tank " + (tank + 1),
   };
 }
 

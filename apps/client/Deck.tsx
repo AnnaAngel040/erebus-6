@@ -1,7 +1,16 @@
 import { floorAt, walk, guide } from "../../packages/ship";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
-import { Raycaster, Vector2, Vector3, MathUtils } from "three";
+import {
+  PCFShadowMap,
+  PMREMGenerator,
+  Raycaster,
+  Vector2,
+  Vector3,
+  MathUtils,
+} from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Film } from "./Film";
 import { build } from "./room";
 import { position, now, useWire } from "./net";
 type Props = {
@@ -20,6 +29,13 @@ function Controls(props: Props) {
       { deck } = useWire.getState(),
       room = build(scene, deck),
       keys = new Set<string>();
+    const pmrem = new PMREMGenerator(gl),
+      env = new RoomEnvironment(),
+      reflections = pmrem.fromScene(env, 0.06);
+    scene.environment = reflections.texture;
+    scene.environmentIntensity = 0.103;
+    env.dispose();
+    pmrem.dispose();
     let [x, z, yaw] = useWire.getState().game!.pose[deck],
       pitch = -0.26,
       down = false,
@@ -165,10 +181,10 @@ function Controls(props: Props) {
         p = latest.current,
         slow = p.reduced,
         downB = deck === "B" && !!g.wake && !g.awake;
-      if (spawn !== g.start + g.wake) {
-        spawn = g.start + g.wake;
+      if (spawn !== g.start + g.wake + g.suit[deck].rescue) {
+        spawn = g.start + g.wake + g.suit[deck].rescue;
         [x, z, yaw] = g.pose[deck];
-        pitch = -0.26;
+        pitch = !g.wake && !g.suit[deck].rescue ? -0.094 : -0.26;
         release();
         sent = "";
         camera.position.set(x, floorAt(x, z) + 1.53, z);
@@ -180,7 +196,7 @@ function Controls(props: Props) {
         pitch = -0.08;
       }
       const v =
-          Math.min(0.08, dt) * (downB ? 0 : keys.has("ShiftLeft") ? 4.4 : 2.72),
+          Math.min(0.08, dt) * (downB ? 0 : keys.has("ShiftLeft") ? 4.4 : 2.05),
         side = +keys.has("KeyD") - +keys.has("KeyA"),
         forward = +keys.has("KeyW") - +keys.has("KeyS");
       let dx = v * (Math.cos(yaw) * side - Math.sin(yaw) * forward),
@@ -202,7 +218,10 @@ function Controls(props: Props) {
           (n) => Math.round(n * 100) / 100,
         );
         if (pose.join() !== sent || t - sentAt > 10000) {
-          position(pose);
+          position(
+            pose,
+            keys.has("ShiftLeft") && !!(side || forward || keys.has("KeyG")),
+          );
           sent = pose.join();
           sentAt = t;
         }
@@ -243,7 +262,9 @@ function Controls(props: Props) {
         pitch +
           look * 0.36 +
           (g.hatch[deck] && Math.abs(x) > 2
-            ? Math.min(1, (Math.abs(x) - 2) / 6) * (deck === "A" ? 0.39 : 0.3)
+            ? Math.min(1, (Math.abs(x) - 2) / 6) *
+              Math.max(0, Math.min(1, (18 - Math.abs(x)) / 5)) *
+              0.24
             : 0) -
           0.016 -
           (slow
@@ -261,10 +282,18 @@ function Controls(props: Props) {
         camera.updateMatrixWorld();
         pick();
       }
+      room.lamp.position
+        .copy(camera.position)
+        .add(new Vector3(0.14, -0.1, 0).applyQuaternion(camera.quaternion));
+      room.lamp.target.position
+        .copy(camera.position)
+        .add(new Vector3(0, 0, -5).applyQuaternion(camera.quaternion));
       room.frame(g, t, slow);
     };
     return () => {
       room.dispose();
+      scene.environment = null;
+      reflections.dispose();
       el.removeEventListener("pointerleave", leave);
       el.removeEventListener("wheel", scroll);
       el.removeEventListener("pointerdown", start);
@@ -283,11 +312,13 @@ function Controls(props: Props) {
 export default function Deck(props: Props) {
   return (
     <Canvas
+      shadows={{ type: PCFShadowMap }}
       camera={{ fov: 62, near: 0.045, far: 170 }}
-      dpr={[0.75, 1.25]}
+      dpr={[0.72, 1.16]}
       gl={{ antialias: true }}
     >
       <Controls {...props} />
+      <Film />
     </Canvas>
   );
 }

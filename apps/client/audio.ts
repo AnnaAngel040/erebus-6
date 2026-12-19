@@ -106,7 +106,10 @@ export function sound(g: Game | undefined, d: Deck) {
     warm = !!g && !g.wake;
   const set = (n: GainNode, v: number, s = 0.5) =>
     n.gain.setTargetAtTime(v, c, s);
-  set(wind, g?.wake ? 0.027 : 0);
+  set(
+    wind,
+    g?.outside[d] ? 0.064 + 0.022 * Math.sin(c * 0.48) : g?.wake ? 0.014 : 0,
+  );
   set(vent, 0);
   set(hum, 0);
   set(fan, g?.fan && !g.clear ? 0.042 : 0);
@@ -136,6 +139,30 @@ export function sound(g: Game | undefined, d: Deck) {
     step++;
   }
   if (prev) {
+    const f = g.suit[d],
+      old = prev.suit[d];
+    if (f.distract !== old.distract && f.distract) {
+      tone(107, 98, 3, 0.135, "sine", master, 0, 0.63);
+      tone(160, 146, 3.8, 0.084, "sine", master, 0.16, 0.38);
+    }
+    if (f.attention > 0.18 && old.attention <= 0.18) {
+      tone(228, 66, 2.15, 0.09, "triangle", master, 0.17, -0.5);
+      impact(0.27);
+    }
+    if (f.rescue !== old.rescue && f.rescue) impact(1.5);
+    if (f.torch !== old.torch) click();
+    if (
+      g.outside[d] &&
+      Math.hypot(
+        prev.pose[d][0] - g.pose[d][0],
+        prev.pose[d][1] - g.pose[d][1],
+      ) > 0.09 &&
+      c > creak
+    ) {
+      creak = c + (t < f.noise ? 0.31 : 0.57);
+      impact(0.105);
+    }
+
     if (prev.wake !== g.wake && g.wake) impact(1.8);
     if (prev.crash !== g.crash) impact(1);
     if (prev.leg !== 2 && g.leg === 2) {
@@ -258,7 +285,8 @@ export function speak(id: string, ms: number) {
   f.type = "bandpass";
   speech = src;
   src.playbackRate.value = Math.max(1, (buf.duration * 1000) / ms);
-  f.frequency.value = id === "tape" ? 980 : 1650;
+  f.frequency.value =
+    lines[id as keyof typeof lines]?.[0] === "Survey 03" ? 980 : 1650;
   f.Q.value = id === "tape" ? 1.8 : 0.59;
   if (id === "tape") {
     impact(0.45);
@@ -270,7 +298,7 @@ export function speak(id: string, ms: number) {
           0.036,
         ));
   }
-  gain.gain.value = 0.48;
+  gain.gain.value = 0.4;
   const delay = ctx.createDelay(),
     reflection = ctx.createGain();
   delay.delayTime.value = 0.072;

@@ -1,5 +1,14 @@
+import { finishes } from "./finish";
+import {
+  stations,
+  ridges,
+  width,
+  fieldHeight,
+  tunnelAxis,
+} from "../../packages/field";
+import { exitZ, sign, floorAt } from "../../packages/ship";
 import { partner } from "./Camera";
-import { route, pressure, pressureLimit } from "../../packages/game";
+import { route, pressure } from "../../packages/game";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -18,7 +27,12 @@ export function build(scene: T.Scene, deck: Deck) {
   const B = deck === "B",
     root = new T.Group();
   scene.add(root);
-  const fixed = new Map<T.Material, T.BufferGeometry[]>(),
+  const surface = finishes(root),
+    { prop } = surface;
+  const fixed = new Map<
+      string,
+      { material: T.Material; geos: T.BufferGeometry[] }
+    >(),
     materials = new Map<string, T.Material>();
   let seed = 33;
   function rnd() {
@@ -52,6 +66,7 @@ export function build(scene: T.Scene, deck: Deck) {
   const dirt = tex(grit);
   function mat(m: Mat) {
     if (typeof m !== "string") return m;
+    if (surface.colors[m]) return surface.colors[m];
     if (!materials.has(m))
       materials.set(
         m,
@@ -96,8 +111,18 @@ export function build(scene: T.Scene, deck: Deck) {
     else {
       mesh.updateMatrix();
       geo.applyMatrix4(mesh.matrix);
-      if (!fixed.has(material)) fixed.set(material, []);
-      fixed.get(material)!.push(geo.index ? geo.toNonIndexed() : geo);
+      surface.project(geo, material);
+      const sector =
+        Math.abs(x) > 14
+          ? "ice"
+          : z > 19
+            ? "engine"
+            : z > 4
+              ? "passage"
+              : "bridge";
+      const name = material.uuid + sector;
+      if (!fixed.has(name)) fixed.set(name, { material, geos: [] });
+      fixed.get(name)!.geos.push(geo.index ? geo.toNonIndexed() : geo);
     }
     return mesh;
   }
@@ -204,7 +229,7 @@ export function build(scene: T.Scene, deck: Deck) {
     m.userData.op = op;
     hits.push(m);
   }
-  const crew = partner(root, deck),
+  const crew = partner(root, deck, surface),
     P = Math.PI,
     gray = "#68767c",
     navy = "#26444b",
@@ -297,7 +322,7 @@ export function build(scene: T.Scene, deck: Deck) {
     root.add(l);
     return l;
   }
-  const sky = new T.HemisphereLight(0xb5daff, 0x836554, 0.88);
+  const sky = new T.HemisphereLight(0xb5daff, 0x896956, 0.43);
   root.add(sky);
   const warm = spot(-1, 2.45, 1, 0xffbe72, 7),
     bay = spot(-1, -2.65, 24, 0xffb253, 10),
@@ -305,6 +330,12 @@ export function build(scene: T.Scene, deck: Deck) {
     hall = spot(0, -0.35, 12, 0xffc06d, 6);
   spot(3, 1.87, 0.44, 0x8ec9fd, 3);
   spot(1, -2.75, 21, 0x85dfed, 4);
+  const lamp = new T.SpotLight(0xffefd3, 0, 23, 0.54, 0.72, 1.52);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(1024, 1024);
+  lamp.shadow.bias = -0.0002;
+  lamp.shadow.normalBias = 0.019;
+  root.add(lamp, lamp.target);
   const rail = (x: number, y: number, z: number, L: number, dir = "z") => {
     for (const a of [0.53, 1]) cyl(x, y + a, z, 0.031, L, gold, dir);
     for (let i = -1; i <= 1; i++)
@@ -378,7 +409,7 @@ export function build(scene: T.Scene, deck: Deck) {
         -2.24,
         -0.21,
       );
-    for (let j = 0; j < 12; j++)
+    for (let j = 0; j < 1; j++)
       box(
         i * 0.95 + rnd() * 0.7 - 0.35,
         2.83,
@@ -485,7 +516,7 @@ export function build(scene: T.Scene, deck: Deck) {
   box(0, -2.68, 12, 3.2, 0.16, 8, dark);
   box(0, 0.17, 12, 3.2, 0.13, 8, gray);
   for (let i = 0; i < 16; i++) {
-    box(0, -2.59, 8.25 + i * 0.5, 2.96, 0.018, 0.49, i % 2 ? gray : dark);
+    box(0, -2.59, 8.25 + i * 0.5, 2.96, 0.018, 0.49, surface.deck);
     for (const s of [-1, 1])
       box(s * 0.88, -2.57, 8.25 + i * 0.5, 0.042, 0.01, 0.48, gold);
   }
@@ -496,16 +527,23 @@ export function build(scene: T.Scene, deck: Deck) {
     for (const [a, b] of [
       [8, z - 1],
       [z + 1, 16],
-    ])
-      if (b > a) box(1.56 * s, -1.24, (a + b) / 2, 0.12, 2.76, b - a, paint);
+    ]) {
+      const m = s < 0 ? 9.6 : 14.65;
+      for (const [u, v] of [
+        [a, Math.min(b, m - 0.85)],
+        [Math.max(a, m + 0.85), b],
+      ])
+        if (v > u) box(1.56 * s, -1.24, (u + v) / 2, 0.12, 2.76, v - u, paint);
+    }
     for (let i = 8.3; i < 16; i += 1.46) {
-      if (Math.abs(i - z) < 1) continue;
+      if (Math.abs(i - z) < 1 || Math.abs(i - (s < 0 ? 9.6 : 14.65)) < 0.94)
+        continue;
       box(s * 1.45, -1.28, i, 0.105, 2.68, 0.072, gray);
       box(s * 1.35, -0.47, i, 0.155, 0.31, 0.124, amber, 0.05);
       for (let j = -2; j <= 2; j++)
         box(s * 1.34, -0.47 + j * 0.064, i, 0.2, 0.017, 0.16, black);
     }
-    for (const u of s === 1 ? [12.85, 15.16] : [8.85, 10.38]) {
+    for (const u of s === 1 ? [12.55] : [12.26]) {
       cyl(s * 1.45, -1.07, u, 0.309, 0.105, steel, "x");
       cyl(s * 1.38, -1.07, u, 0.269, 0.05, lit("#688b9e"), "x");
       put(
@@ -584,8 +622,7 @@ export function build(scene: T.Scene, deck: Deck) {
   // Machinery bay
   box(0, -5.32, 24, 9.8, 0.2, 8.2, black);
   box(0, -2.05, 24, 9.8, 0.19, 8.2, gray);
-  for (let i = 0; i < 100; i++)
-    box(0, -5.22, 20 + i * 0.08, 9.65, 0.045, 0.043, gray);
+  box(0, -5.231, 24, 9.57, 0.058, 8, surface.grate);
   for (let i = -16; i <= 16; i++)
     box(i * 0.3, -5.23, 24, 0.026, 0.046, 8, steel);
   box(0, -3.62, 28.3, 9.8, 3.2, 0.22, navy);
@@ -680,10 +717,7 @@ export function build(scene: T.Scene, deck: Deck) {
         ? "CALL   " +
           (pressure(g).call + 1) +
           "   /   " +
-          (g.light
-            ? Math.max(0, Math.ceil((pressureLimit - t + g.light) / 1000)) +
-              " s"
-            : "NO LIGHT")
+          (g.light ? "LAMP ON" : "NO LIGHT")
         : "BALLAST  /  3 TANKS",
   );
   key("match", "MATCH", -1.55, -4.69, 25.71, 0.64, green);
@@ -1038,6 +1072,364 @@ export function build(scene: T.Scene, deck: Deck) {
       );
     spot(s * 6, -0.4, z, 0xccedff, 8, 8);
   }
+  // Soft contact falloff around consoles and fittings. Shared atlas for all decals.
+  const fall = canvas(128, 128),
+    gradient = fall.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.42, "#ffffff87");
+  gradient.addColorStop(1, "#ffffff00");
+  fall.fillStyle = gradient;
+  fall.fillRect(0, 0, 128, 128);
+  const pollen = tex(fall),
+    shade = new T.MeshBasicMaterial({
+      color: 0x060b0d,
+      map: pollen,
+      opacity: 0.8,
+      depthWrite: false,
+      transparent: true,
+    });
+  function contact(x: number, y: number, z: number, w: number, h: number) {
+    put(new T.PlaneGeometry(w, h), shade, x, y, z, -P / 2);
+  }
+  function glow(
+    parent: T.Group,
+    x: number,
+    y: number,
+    z: number,
+    sz: number,
+    c: number,
+    opacity = 0.42,
+  ) {
+    const sprite = new T.Sprite(
+      new T.SpriteMaterial({
+        color: c,
+        map: pollen,
+        opacity,
+        depthWrite: false,
+        transparent: true,
+        blending: T.AdditiveBlending,
+      }),
+    );
+    sprite.position.set(x, y, z);
+    sprite.scale.setScalar(sz);
+    parent.add(sprite);
+    return sprite;
+  }
+  function record(
+    id: number,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    name: string,
+  ) {
+    const n = Math.sin(yaw),
+      m = Math.cos(yaw);
+    put(new T.BoxGeometry(0.418, 0.48, 0.04), wood, x, y, z, 0, yaw);
+    put(
+      new T.BoxGeometry(0.367, 0.43, 0.014),
+      cream,
+      x + n * 0.03,
+      y,
+      z + m * 0.03,
+      0,
+      yaw,
+    );
+    ink(
+      "03    /    " + name,
+      x + n * 0.041,
+      y + 0.113,
+      z + m * 0.041,
+      0.316,
+      0.059,
+      "#803427",
+      "#efe2bd",
+      yaw,
+    );
+    for (let j = 0; j < 6; j++)
+      put(
+        new T.BoxGeometry(0.22 + rnd() * 0.068, 0.006, 0.003),
+        dark,
+        x + n * 0.042,
+        y + 0.04 - j * 0.03,
+        z + m * 0.042,
+        0,
+        yaw,
+      );
+    put(
+      new T.BoxGeometry(0.143, 0.054, 0.027),
+      brass,
+      x + n * 0.048,
+      y + 0.205,
+      z + m * 0.048,
+      0,
+      yaw,
+    );
+    hit("file" + id, x + n * 0.088, y, z + m * 0.088, 0.72, 0.78);
+    hits.at(-1)!.rotation.y = yaw;
+  }
+  // Chart archive and wet lab, each with a recessed workbench and a clear central aisle.
+  for (const s of [-1, 1]) {
+    const lab = s > 0,
+      z = lab ? 14.65 : 9.6,
+      finish = lab ? surface.iron : wood;
+
+    box(s * 3.64, -2.68, z, 4.22, 0.16, 2.65, lab ? surface.grate : wood);
+    box(s * 3.64, 0.08, z, 4.22, 0.17, 2.65, gray);
+    box(s * 5.71, -1.26, z, 0.14, 2.73, 2.66, paint);
+    box(s * 1.5, -0.185, z, 0.18, 0.6, 1.76, navy);
+    ink(
+      lab ? "SAMPLE LAB" : "CHART ARCHIVE",
+      s * 1.4,
+      -0.337,
+      z,
+      1.22,
+      0.13,
+      black,
+      "#fbe6b9",
+      (-s * P) / 2,
+    );
+    for (const k of [-1, 1]) {
+      box(s * 3.63, -1.29, z + k * 1.32, 4.17, 2.71, 0.112, lab ? gray : paint);
+      box(
+        s * 3.65,
+        -1.92,
+        z + k * 1.25,
+        4.15,
+        1.31,
+        0.041,
+        lab ? surface.green : navy,
+      );
+      box(s * 1.58, -1.25, z + k * 0.865, 0.183, 2.73, 0.105, steel);
+      box(s * 1.56, -1.28, z + k * 1.086, 0.14, 2.76, 0.45, paint);
+      for (let i = 0; i < 3; i++)
+        cyl(
+          s * 3.66,
+          -0.12 - i * 0.115,
+          z + k * 1.137,
+          0.046,
+          4.12,
+          i === 1 ? rust : steel,
+          "x",
+        );
+    }
+    box(s * 5.37, -2.11, z, 0.66, 0.97, 2.42, finish, 0.027);
+    box(s * 5.355, -1.62, z, 0.77, 0.055, 2.46, steel, 0.014);
+    box(s * 5.55, -1.13, z, 0.28, 0.94, 1.01, navy);
+    record(
+      lab ? 1 : 0,
+      s * 5.39,
+      -1.06,
+      z,
+      (-s * P) / 2,
+      lab ? "CORE 12" : "DEPTHS",
+    );
+    prop("hanging_industrial_lamp", s * 3.94, -0.46, z, 0.46, 0, root, true);
+    spot(s * 4, -0.61, z, lab ? 0x8ddaf3 : 0xffb974, 6, 4);
+    glow(root, s * 3.94, -0.5, z, 0.89, lab ? 0x8edbff : 0xffb570);
+    contact(s * 5.08, -2.59, z, 2.1, 3.3);
+    if (lab) {
+      prop(
+        "industrial_microscope",
+        5.24,
+        -1.59,
+        z + 0.83,
+        0.51,
+        -P / 2,
+        root,
+        true,
+      );
+      prop("industrial_storage_cart", 3.2, -2.6, z - 1, 0.94, P / 2);
+      for (let i = 0; i < 4; i++) {
+        cyl(5.23, -1.39, z - 0.58 - i * 0.16, 0.052, 0.39, "#829c99");
+        cyl(5.23, -1.192, z - 0.58 - i * 0.16, 0.059, 0.032, brass);
+        cyl(5.23, -1.4, z - 0.58 - i * 0.16, 0.055, 0.069, cream);
+      }
+    } else {
+      prop("wooden_bookshelf_worn", -3.09, -2.6, z - 1.08, 1.97, 0, root, true);
+      prop("desk_lamp_arm_01", -5.27, -1.59, z + 0.83, 0.65, P / 2, root, true);
+      prop("office_notepads", -5.19, -1.59, z - 0.65, 0.46, -0.38);
+      for (let j = 0; j < 3; j++) {
+        box(-3.16, -1.98 + 0.55 * j, z + 1.113, 2.59, 0.042, 0.27, wood);
+        for (let i = 0; i < 3; i++)
+          cyl(
+            -3.14 + (i - 1) * 0.78,
+            -1.86 + 0.55 * j,
+            z + 1.11,
+            0.104,
+            0.71,
+            i % 2 ? cream : wood,
+            "x",
+          );
+        for (let i = 0; i < 13; i++) {
+          const h = 0.271 + rnd() * 0.067;
+          box(
+            -3.65 + i * 0.088,
+            -2.25 + 0.37 * j + h / 2,
+            z - 0.914,
+            0.081,
+            h,
+            0.265,
+            [wood, navy, cream, rust][(i + j) % 4],
+            0.005,
+          );
+        }
+      }
+    }
+  }
+  prop(
+    "korean_fire_extinguisher_01",
+    1.31,
+    -2.58,
+    8.58,
+    0.69,
+    -1.36,
+    root,
+    true,
+  );
+  prop("fire_alarm", -0.84, -0.58, 12.93, 0.235, P);
+  prop("industrial_caged_sconce", -0.86, -0.8, 8.35, 0.34, 1.57, root, true);
+  prop("drawer_cabinet", 3.83, 0, 3.47, 1.17, P);
+  prop("metal_office_desk", -2.46, 0, 3.44, 1.64, P);
+  record(2, -3.04, 1.25, 3.75, P, "GALLEY");
+  record(3, 3.11, -3.96, 28.072, P, "DOORS");
+  prop("desk_lamp_arm_01", -2.05, 0.79, 3.45, 0.62, -2.78, root, true);
+  prop("office_notepads", -2.61, 0.79, 3.3, 0.37, -0.2);
+  prop(
+    "korean_fire_extinguisher_01",
+    -4.44,
+    -5.19,
+    26.76,
+    0.72,
+    P / 2,
+    root,
+    true,
+  );
+  prop("portable_generator", 2.41, -5.2, 27.73, 1.14, P);
+  prop("old_military_crate", -3.98, -5.2, 20.74, 0.95, 0.33);
+  for (const s of [-1, 1]) {
+    prop("hanging_industrial_lamp", s * 2.45, 2.315, 0.72, 0.57, 0, root, true);
+    prop("industrial_caged_sconce", s * 3, -2.82, 27.94, 0.45, P, root, true);
+    glow(root, s * 2.45, 2.328, 0.72, 1.3, s > 0 ? 0xb0ddff : 0xffc27c, 0.29);
+    glow(root, s * 3, -2.69, 27.81, 0.8, 0xff6435, 0.42);
+    for (let i = 0; i < 9; i++) {
+      const z = 20.52 + i * 0.89;
+      for (let j = 0; j < 4; j++)
+        cyl(
+          s * (0.77 + j * 0.38),
+          -2.35,
+          z,
+          0.109 + j * 0.009,
+          0.045,
+          brass,
+          "z",
+        );
+      box(s * 3.4, -2.49, z, 2.67, 0.139, 0.092, navy);
+    }
+  }
+  for (let i = -4; i <= 4; i++) {
+    contact(i, 0.006, -0.47, 2.66, 1.65);
+    const x = i * 0.95;
+    if (i % 2 === 0) {
+      box(x, 2.78, -2.231, 0.234, 0.133, 0.183, black, 0.015);
+      box(x + 0.134, 2.25, -2.142, 0.023, 1.06, 0.018, black, 0, 0.255);
+      box(x + 0.287, 1.784, -2.033, 0.77, 0.034, 0.022, black, 0, 0.33);
+    }
+    box(x, 2.77, 2.9, 0.087, 0.088, 2.15, steel);
+    for (const s of [-1, 1])
+      box(x + s * 0.29, 2.89, 1, 0.026, 0.023, 5.77, steel);
+  }
+  // Dedicated instruments. The gaskets, knurled mounts and recesses keep faces readable at an angle.
+  const clockface = canvas(256, 256);
+  clockface.fillStyle = "#dccca5";
+  clockface.fillRect(0, 0, 256, 256);
+  clockface.translate(128, 128);
+  for (let j = 0; j < 60; j++) {
+    clockface.rotate(P / 30);
+    clockface.fillStyle = j > 42 && j < 52 ? "#8a251d" : "#241f1a";
+    clockface.fillRect(-1, -107, j % 5 ? 2 : 5, j % 5 ? 11 : 22);
+  }
+  clockface.font = "bold 24px monospace";
+  clockface.fillText("BAR", -22, 65);
+  const dialFace = new T.MeshStandardMaterial({
+    map: tex(clockface),
+    roughness: 0.43,
+  });
+  function gauge(x: number, y: number, z: number, r: number, n: number) {
+    cyl(x, y, z, r, 0.079, black, "z");
+    ring(x, y, z + 0.043, r * 0.9, 0.011, steel);
+    put(new T.CircleGeometry(r * 0.846, 40), dialFace, x, y, z + 0.047);
+    box(x, y, z + 0.051, 0.007, r * 1.28, 0.006, black, 0, n);
+    cyl(x, y, z + 0.06, 0.011, 0.019, rust, "z");
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = 1.163 + i * 0.357;
+    box(x, 1.65, -0.873, 0.368, 0.288, 0.369, dark, 0.018);
+    gauge(x, 1.656, -0.687, 0.111, i * 0.64 - 0.48);
+    gauge(-3.04 + i * 0.412, -3.343, 22.4, 0.133, 0.45 + i * 0.69);
+  }
+  for (let i = 0; i < 2; i++) {
+    box(-3.37, 1.65 + i * 0.112, -0.843, 0.835, 0.111, 0.373, navy, 0.012);
+    for (let j = 0; j < 8; j++)
+      cyl(
+        -3.68 + 0.09 * j,
+        1.65 + i * 0.112,
+        -0.641,
+        0.025,
+        0.053,
+        j === i ? amber : black,
+        "z",
+      );
+  }
+  for (const x of [-3.1, 0, 1.52, 3.21]) {
+    box(x, 0.545, -0.612, 1.26, 0.57, 0.048, x === 0 ? wood : navy, 0.016);
+    for (const a of [-1, 1]) {
+      cyl(x + a * 0.51, 0.52, -0.539, 0.029, 0.12, brass, "z");
+      box(x + a * 0.55, 0.36, -0.568, 0.097, 0.028, 0.051, gray);
+    }
+    if (x !== 3.21)
+      for (let i = 0; i < 12; i++) {
+        const u = x - 0.442 + 0.08 * i;
+        box(u, 0.624, -0.571, 0.056, 0.11, 0.061, black, 0.005);
+        box(
+          u,
+          0.623,
+          -0.524,
+          0.037,
+          0.055,
+          0.044,
+          i % 4 === 0 ? rust : gray,
+          0.007,
+          (i % 3) * 0.15,
+        );
+        ball(u, 0.749, -0.568, 0.013, i % 7 === 0 ? amber : steel);
+      }
+  }
+  for (let i = 0; i < 6; i++) {
+    const z = 22.245 + i * 0.59;
+    for (let k = 0; k < 2; k++) {
+      const x = 1.56 + k * 1.15;
+      put(
+        new T.TubeGeometry(
+          new T.CatmullRomCurve3([
+            new T.Vector3(x, -3.5, z),
+            new T.Vector3(x, -3.17, z + 0.04),
+            new T.Vector3(x + 0.19, -3.13, z + 0.05),
+            new T.Vector3(x + 0.24, -3.47, z + 0.08),
+          ]),
+          14,
+          0.041,
+          8,
+          false,
+        ),
+        i % 2 ? brass : steel,
+        0,
+        0,
+        0,
+      );
+    }
+  }
+
   // Seascape anchored to the vessel. Swells use a continuous displaced mesh.
   const oceanGeo = new T.PlaneGeometry(180, 180, 115, 115);
   oceanGeo.rotateX(-P / 2);
@@ -1046,7 +1438,9 @@ export function build(scene: T.Scene, deck: Deck) {
     new T.MeshStandardMaterial({
       color: "#14354b",
       roughness: 0.38,
-      flatShading: true,
+      flatShading: false,
+      normalMap: surface.texture("blue_metal_plate", true),
+      normalScale: new T.Vector2(0.37, 0.37),
     }),
     0,
     -4.67,
@@ -1056,6 +1450,7 @@ export function build(scene: T.Scene, deck: Deck) {
     0,
     true,
   );
+  surface.project(oceanGeo, surface.ice);
   const seaPos = oceanGeo.attributes.position;
   for (let j = 0; j < seaPos.count; j++)
     if (Math.abs(seaPos.getX(j)) < 5.7 && seaPos.getZ(j) > 10)
@@ -1101,7 +1496,7 @@ export function build(scene: T.Scene, deck: Deck) {
     parent.add(mesh);
     return mesh;
   };
-  const rock = new T.DodecahedronGeometry(1, 0),
+  const rock = new T.IcosahedronGeometry(1, 1),
     oval = new T.SphereGeometry(1, 14, 10),
     cone = new T.ConeGeometry(1, 1, 7);
   for (const side of [-1, 1]) {
@@ -1109,7 +1504,7 @@ export function build(scene: T.Scene, deck: Deck) {
       shape(
         gate,
         rock,
-        i % 3 ? "#a3bdc8" : "#7896ac",
+        surface.ice,
         side * (18 + rnd() * 7),
         24,
         -i * 5,
@@ -1142,23 +1537,54 @@ export function build(scene: T.Scene, deck: Deck) {
       h: number,
       d: number,
     ) => shape(group, oval, m, 0, y, z, w, h, d);
-    part("#101b25", 1.15, 0, 0.624, 1.17, 0.57);
-    part("#ccd4cc", 1.12, 0.26, 0.52, 0.98, 0.368);
-    part("#0c1820", 2.11, 0, 0.411, 0.403, 0.415);
-    part("#bf7427", 2.04, 0.422, 0.119, 0.08, 0.273);
+    const hull = new T.LatheGeometry(
+      [
+        [0, 0],
+        [0.36, 0.045],
+        [0.47, 0.37],
+        [0.49, 0.85],
+        [0.475, 1.38],
+        [0.375, 1.72],
+        [0.237, 2.11],
+        [0.29, 2.31],
+        [0.25, 2.49],
+        [0.1, 2.569],
+        [0, 2.58],
+      ].map(([a, b]) => new T.Vector2(a, b)),
+      36,
+    );
+    const skin = new T.MeshStandardMaterial({
+      color: 0x101920,
+      roughness: 0.42,
+      normalMap: surface.texture("denim_fabric", true),
+    });
+    shape(group, hull, skin, 0, 0, 0, 1, 1, 0.89);
+    part("#747d73", 1.07, 0.217, 0.344, 0.954, 0.23);
+    part("#0c1820", 2.337, 0.056, 0.284, 0.234, 0.264);
+    shape(
+      group,
+      cone,
+      "#38291e",
+      0,
+      2.277,
+      0.474,
+      0.111,
+      0.57,
+      0.067,
+    ).rotation.x = 1.824;
     for (const s of [-1, 1]) {
       shape(
         group,
         oval,
         black,
-        s * 0.598,
+        s * 0.495,
         1.08,
         0,
         0.12,
         0.72,
         0.297,
       ).rotation.z = s * 0.157;
-      shape(group, oval, amber, s * 0.21, 2.17, 0.36, 0.029, 0.029, 0.035);
+      shape(group, oval, amber, s * 0.165, 2.38, 0.273, 0.015, 0.013, 0.013);
       shape(group, oval, black, s * 0.237, 0.06, 0.128, 0.18, 0.09, 0.32);
     }
     return group;
@@ -1231,6 +1657,11 @@ export function build(scene: T.Scene, deck: Deck) {
     sky2.ellipse(x, y, 6 + rnd() * 49, rnd() * 4, 0, 0, P * 2);
     sky2.fill();
   }
+  for (let i = 1; i < 94; i++) {
+    sky2.globalAlpha = 1 - i / 94;
+    sky2.drawImage(sky2.canvas, 1023 - i, 0, 1, 512, i - 1, 0, 1, 512);
+  }
+  sky2.globalAlpha = 1;
   const atlas = tex(sky2),
     night = skyMaterial.map;
   changes.push((g) => {
@@ -1241,8 +1672,8 @@ export function build(scene: T.Scene, deck: Deck) {
     horizon,
     oval,
     new T.MeshBasicMaterial({ color: "#fffee4", fog: false }),
-    66,
-    21,
+    104,
+    19,
     0,
     5.4,
     5.4,
@@ -1288,6 +1719,9 @@ export function build(scene: T.Scene, deck: Deck) {
     );
   }
 
+  const pines = [0x142f24, 0x1a3d33, 0x243c2b].map(
+    (color) => new T.MeshLambertMaterial({ side: T.DoubleSide, color }),
+  );
   for (let i = 0; i < 38; i++) {
     const z = i * 2.66 - 40;
     if (!B) {
@@ -1295,40 +1729,64 @@ export function build(scene: T.Scene, deck: Deck) {
         horizon,
         rock,
         "#4b715d",
-        54 + rnd() * 8,
+        107 + rnd() * 8,
         -5,
         z,
         12,
         6 + rnd() * 9,
         10,
       );
-      shape(horizon, rock, "#415c4a", 44, -6, z, 11, 3.2, 9);
-      for (let j = 0; j < 6; j++) {
-        const x = 41 + rnd() * 9,
-          top = rnd() * 8,
+      shape(horizon, rock, "#415c4a", 99, -6, z, 11, 3.2, 9);
+      // Irregular wind-swept conifers grow down to the tide line.
+      for (let j = 0; j < 4; j++) {
+        const x = 95 + rnd() * 11,
           zz = z + rnd() * 3;
+        const h = 7 + rnd() * 14;
+        const lean = (rnd() - 0.65) * 2.7;
+        const start = -3.82;
+        const pos: number[] = [];
+        const add = (x: number, y: number, z: number) => pos.push(x, y, z);
+        for (let k = 0; k < 58; k++) {
+          const a = k * 2.4,
+            u = 0.21 + 0.78 * (k / 58);
+          const length = h * (1 - u) * (0.13 + 0.17 * rnd()) + 0.17;
+          const rootX = lean * u,
+            dy = h * u;
+          for (let v = -2; v <= 2; v++) {
+            const angle = a + v * 0.24;
+            const delta =
+              length * (1.1 - Math.abs(v) * 0.24) * (0.65 + rnd() * 0.43);
+            const tipX = rootX + Math.cos(angle) * delta,
+              tipZ = Math.sin(angle) * delta;
+            const tipY = dy - length * (0.036 + rnd() * 0.43);
+            add(rootX, dy + 0.46, 0);
+            add(tipX, tipY, tipZ);
+            add(
+              tipX - Math.sin(angle) * 0.31,
+              tipY - 0.45,
+              tipZ + Math.cos(angle) * 0.31,
+            );
+            add(rootX, dy + 0.32, 0);
+            add(tipX, tipY, tipZ);
+            add(rootX, dy - 0.88, 0);
+          }
+        }
+        const g = new T.BufferGeometry();
+        g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        const tree = shape(horizon, g, pines[j % 3], x, start, zz, 1, 1, 1);
+        tree.frustumCulled = true;
         shape(
           horizon,
           cone,
-          "#273e34",
-          x,
-          top * 0.5 - 2,
+          "#17231e",
+          x + lean * 0.46,
+          start + h * 0.48,
           zz,
-          0.39,
-          top + 7,
-          0.42,
-        );
-        shape(
-          horizon,
-          j % 4 ? rock : cone,
-          ["#2a693b", "#397644", "#699844"][j % 3],
-          x,
-          top,
-          zz,
-          1.67 + rnd() * 1.7,
-          1.5 + rnd() * 3,
-          2.68,
-        );
+          0.237,
+          h,
+          0.237,
+        ).rotation.z = -lean / h;
       }
     } else {
       const h = 7 + rnd() * 18;
@@ -1350,7 +1808,7 @@ export function build(scene: T.Scene, deck: Deck) {
         horizon,
         peak,
         "#0b1620",
-        -49 - rnd() * 10,
+        -103 - rnd() * 10,
         h * 0.5 - 5,
         z,
         3 + rnd() * 4,
@@ -1358,7 +1816,7 @@ export function build(scene: T.Scene, deck: Deck) {
         4.5,
       );
       cliff.rotation.x = (rnd() - 0.5) * 0.38;
-      shape(horizon, rock, "#121f2b", -43, -3, z, 5, 2 + rnd() * 5, 4.7);
+      shape(horizon, rock, "#121f2b", -98, -3, z, 5, 2 + rnd() * 5, 4.7);
     }
   }
   if (!B)
@@ -1366,16 +1824,69 @@ export function build(scene: T.Scene, deck: Deck) {
       const a = new T.Group();
       walkers.push(a);
       horizon.add(a);
-      a.position.set(37 + i, -3.31, 2 + i * 9);
+      a.position.set(93 + i, -2.87, 2 + i * 9);
+      a.rotation.y = -P / 2;
       a.scale.setScalar(0.88 + i * 0.091);
-      shape(a, rock, "#162428", 0, 3, 0, 1.56, 2.36, 1.94);
-      shape(a, rock, black, 0, 5.3, 0, 0.9, 1, 1);
-      for (const s of [-1, 1]) {
-        shape(a, rock, black, 0, 1, s * 0.724, 0.621, 1.55, 0.53);
-        shape(a, rock, black, -0.32, -0.28, s * 0.724, 0.91, 0.45, 0.53);
-        shape(a, rock, black, 0, 4.86, s * 1.36, 1, 0.5, 1.2);
-        shape(a, rock, black, -0.48, 2.87, s * 1.57, 0.51, 1.42, 0.68);
-        shape(a, rock, "#283331", 0, 4.25, s * 1.46, 1.2, 0.916, 1.24);
+
+      shape(
+        a,
+        new T.CylinderGeometry(1.05, 0.54, 2.54, 6),
+        black,
+        0,
+        4.04,
+        0,
+        1,
+        1,
+        1,
+      );
+      shape(a, cone, black, 0, 5.85, 0.05, 0.53, 1.72, 0.69);
+      shape(a, cone, black, 0, 3.12, 0, 1.1, 2.23, 0.92);
+      for (const side of [-1, 1]) {
+        shape(
+          a,
+          cone,
+          black,
+          side * 0.44,
+          1.31,
+          0,
+          0.325,
+          3.21,
+          0.42,
+        ).rotation.z = 0.078 * side;
+        shape(a, rock, black, side, 5.09, 0, 0.6, 0.36, 0.56);
+        shape(
+          a,
+          cone,
+          black,
+          side * 1.23,
+          3.66,
+          0,
+          0.253,
+          3.11,
+          0.29,
+        ).rotation.z = 0.127 * side;
+        shape(
+          a,
+          cone,
+          black,
+          side * 0.95,
+          5.71,
+          0,
+          0.275,
+          1.37,
+          0.376,
+        ).rotation.z = -0.44 * side;
+        shape(
+          a,
+          new T.CylinderGeometry(0.042, 0.054, 8.29, 6),
+          black,
+          1.51,
+          4.27,
+          0.26,
+          1,
+          1,
+          1,
+        );
       }
     }
   const leviathan = shape(
@@ -1401,6 +1912,587 @@ export function build(scene: T.Scene, deck: Deck) {
       0.58,
       0.059,
     );
+  // The field surface uses the same cross-sections and elevations as the movement model.
+  const deckGlass = lit("#d6a369"),
+    iron = surface.iron,
+    s = sign(deck),
+    ez = exitZ(deck),
+    ground = new T.Group();
+  root.add(ground);
+  const grid = new T.PlaneGeometry(1, 1, 208, 84);
+  const xyz = grid.attributes.position,
+    ambient = [];
+  for (let i = 0; i < xyz.count; i++) {
+    const r = 15 + (xyz.getX(i) + 0.5) * 68;
+    const q = -s * xyz.getY(i) * 2 * width(r);
+    const edge = Math.abs(q) / width(r);
+    const y =
+      fieldHeight(r, q) - Math.pow(edge, 40) * 1.04 - (r > 82 ? r - 82 : 0);
+    xyz.setXYZ(i, s * r, y, ez + q);
+    let a = 0.84 + 0.11 * Math.sin(0.55 * r + 0.28 * q) + rnd() * 0.05;
+    for (const [u, v, w] of ridges)
+      a *=
+        0.34 +
+        0.66 *
+          Math.min(
+            1,
+            Math.max(0, (Math.hypot(r - u, q - v) - w * 0.62) / (w * 0.92)),
+          );
+    for (const [u, v] of stations)
+      a *= 0.55 + 0.45 * Math.min(1, Math.hypot(r - u, q - v) / 4);
+    ambient.push(a * 0.93, a, a * 1.04);
+  }
+  grid.computeVertexNormals();
+  grid.setAttribute("color", new T.Float32BufferAttribute(ambient, 3));
+  const snowmat = surface.ice.clone();
+  snowmat.vertexColors = true;
+  surface.project(grid, surface.ice);
+  const path = new T.Mesh(grid, snowmat);
+  path.receiveShadow = true;
+  ground.add(path);
+  const cliffGeo = new T.IcosahedronGeometry(1, 3),
+    verts = cliffGeo.attributes.position;
+  for (let i = 0; i < verts.count; i++) {
+    const x = verts.getX(i),
+      y = verts.getY(i),
+      z = verts.getZ(i);
+    const a =
+      1 +
+      0.058 * Math.sin(x * 6 + y * 4 + z * 9) +
+      0.039 * Math.cos(x * 24 + z * 12 + y * 6);
+    verts.setXYZ(i, x * a + Math.sin(y * 4) * 0.116, y * a, z * a);
+  }
+  cliffGeo.computeVertexNormals();
+  const vn = cliffGeo.attributes.normal;
+  for (let i = 0; i < vn.count; i++) {
+    const a = new T.Vector3()
+      .fromBufferAttribute(verts, i)
+      .normalize()
+      .lerp(new T.Vector3().fromBufferAttribute(vn, i), 0.17)
+      .normalize();
+    vn.setXYZ(i, a.x, a.y, a.z);
+  }
+  const glacier = surface.stone.clone();
+  glacier.color.setRGB(0.94, 1.44, 2.5);
+  glacier.normalScale.set(0.76, 0.76);
+  const chunk = surface.ice.clone();
+  chunk.color.setRGB(0.52, 0.75, 1.08);
+  const darkCliff = surface.stone.clone();
+  darkCliff.color.setRGB(0.098, 0.151, 0.245);
+  function crag(
+    parent: T.Group,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    m: T.Material,
+    angle: number,
+  ) {
+    const o = shape(parent, cliffGeo, m, x, y, z, w, h, d);
+    o.rotation.y = angle;
+    o.receiveShadow = true;
+    return o;
+  }
+  for (const [r, q, w] of ridges) {
+    const x = r * s,
+      y = fieldHeight(r, q),
+      z = ez + q;
+    crag(
+      ground,
+      x,
+      y + 0.18,
+      z,
+      w,
+      w * 1.07,
+      w,
+      B ? surface.stone : glacier,
+      r,
+    );
+    crag(ground, x, y + w * 0.87, z, w * 0.8, w * 0.32, w * 0.73, chunk, r);
+    prop("boulder_01", x + s * 0.41, y - 0.62, z, w * 2.05, r, ground);
+  }
+  for (let j = 0; j < 69; j++) {
+    const r = 15.4 + rnd() * 67;
+    for (const k of [-1, 1]) {
+      const q = (width(r) + 0.26 + rnd() * 2) * k;
+      if (k < 0 && Math.abs(r - 60) < 5) continue;
+      crag(
+        ground,
+        s * r,
+        -4.65,
+        ez + q,
+        0.44 + rnd() * 1.48,
+        0.44 + rnd() * 0.94,
+        0.58 + rnd(),
+        j % 4 ? chunk : glacier,
+        r,
+      );
+    }
+  }
+  // The broken wall rises above both routes and masks the edge of the shelf.
+  for (const k of [-1, 1])
+    for (let j = 0; j < 16; j++) {
+      const h = 9 + rnd() * 30 + 22 * Math.abs(Math.cos(j * 0.27)),
+        r = 8 + j * 5.8;
+      const q = ez + k * (30 + rnd() * 14);
+      if (k < 0 && Math.abs(r - 60) < 16) continue;
+      crag(
+        ground,
+        s * r,
+        h * 0.47 - 6,
+        q,
+        7 + rnd() * 5,
+        h * 0.71,
+        6 + rnd() * 6,
+        glacier,
+        r,
+      );
+      crag(
+        ground,
+        s * r,
+        h * 0.38 - 7,
+        q - k * 6,
+        4.4,
+        h * 0.56,
+        5,
+        j % 3 === 1 ? chunk : glacier,
+        r,
+      );
+    }
+  const hunter = penguin(0, 0);
+  ground.add(hunter);
+  const shimmer = glow(ground, 0, 0, 0, 2.1, 0xda9d5c, 0.2);
+  const lightPool = spot(0, 0, 0, 0xffb473, 0, 6.2);
+  for (const [index, [r, q]] of stations.entries()) {
+    const x = s * r,
+      z = ez + q,
+      y = fieldHeight(r, q);
+    const mast = index === 2,
+      handed = (-s * P) / 2;
+    if (!mast) {
+      box(
+        x + s * 0.89,
+        y + 1,
+        z,
+        1.84,
+        2.83,
+        4.11,
+        index === 0 ? surface.copper : surface.green,
+        0.044,
+      );
+      box(x - s * 0.014, y + 1.34, z, 0.091, 1.41, 1.22, wood);
+      box(x + s * 0.23, y + 2.48, z, 3.44, 0.16, 4.76, gray);
+      box(x + s * 0.23, y + 2.598, z, 3.41, 0.099, 4.67, surface.ice, 0.042);
+      for (let k = -9; k <= 9; k++)
+        box(x - s * 0.051, y + 1.14, z + k * 0.22, 0.107, 2.46, 0.034, steel);
+      for (const k of [-1, 1]) {
+        cyl(x - s * 1.35, y + 1.053, z + 2.12 * k, 0.061, 2.84, iron);
+        box(x - s * 0.09, y + 1.23, z + k * 1.43, 0.123, 0.65, 0.85, black);
+        box(x - s * 0.16, y + 1.23, z + k * 1.43, 0.034, 0.54, 0.74, deckGlass);
+        for (let j = -1; j <= 1; j++)
+          box(
+            x - s * 0.184,
+            y + 1.23,
+            z + k * 1.43 + j * 0.181,
+            0.024,
+            0.55,
+            0.018,
+            steel,
+          );
+      }
+      prop(
+        index ? "portable_generator" : "barrel_stove",
+        x - s * 0.69,
+        fieldHeight(r - 0.69, q + 1.5) - 0.06,
+        z + 1.5,
+        index ? 1.03 : 0.88,
+        handed,
+        ground,
+      );
+      prop(
+        "old_military_crate",
+        x - s * 0.55,
+        fieldHeight(r - 0.55, q - 1.48) - 0.015,
+        z - 1.48,
+        0.94,
+        0.21,
+        ground,
+      );
+      ink(
+        index ? "WEATHER  /  02" : "SURVEY  /  03",
+        x - s * 0.136,
+        y + 1.971,
+        z,
+        1.26,
+        0.205,
+        black,
+        "#f1d7a0",
+        handed,
+      );
+      record(
+        (index ? 6 : 4) + Number(B),
+        x - s * 0.156,
+        y + 1.224,
+        z,
+        handed,
+        index ? "LOG" : "TAPE",
+      );
+      cyl(x + s * 1.23, y + 3.1, z - 1.02, 0.119, 1.98, black);
+      cyl(x + s * 1.23, y + 4.14, z - 1.02, 0.21, 0.086, gray);
+    } else {
+      for (const k of [-1, 1]) {
+        cyl(x + s * 0.7, y + 7, z + k * 0.63, 0.084, 15, steel);
+        for (let i = 0; i < 17; i++) {
+          box(
+            x + s * 0.71,
+            y + i * 0.824,
+            z,
+            0.087,
+            0.062,
+            1.54,
+            i % 4 === 0 ? rust : steel,
+          );
+          put(
+            new T.BoxGeometry(0.053, 0.056, 1.46),
+            gray,
+            x + s * 0.71,
+            y + i * 0.824 + 0.417,
+            z,
+            k * 0.578,
+          );
+        }
+      }
+      for (let i = 0; i < 5; i++)
+        cyl(
+          x + s * 0.71,
+          y + 9.32 + i * 1.096,
+          z,
+          0.045,
+          6 - i * 0.75,
+          steel,
+          "z",
+        );
+      glow(ground, x + s * 0.72, y + 14.56, z, 3, 0xff1d0c, 0.83);
+      ball(x + s * 0.72, y + 14.56, z, 0.133, red);
+      box(x + s * 0.36, y + 0.82, z, 1.09, 1.97, 1.62, navy, 0.065);
+      box(x - s * 0.21, y + 1.19, z, 0.081, 0.848, 1.16, black);
+      ink(
+        "SHORTWAVE   /   03",
+        x - s * 0.261,
+        y + 1.532,
+        z,
+        1.049,
+        0.117,
+        black,
+        "#efdeb1",
+        handed,
+      );
+      live(
+        x - s * 0.271,
+        y + 1.248,
+        z,
+        0.94,
+        0.238,
+        (g) => (g.suit[deck].vote ? "COPY FILED" : "2182  kHz  |OPEN CHANNEL"),
+        handed,
+      );
+      for (let i = 0; i < 7; i++)
+        cyl(
+          x - s * 0.318,
+          y + 0.943,
+          z - 0.41 + i * 0.133,
+          0.044,
+          0.161,
+          i % 3 ? steel : brass,
+          "x",
+        );
+      hit("mast", x - s * 0.427, y + 1.21, z, 1.64, 1.63);
+      hits.at(-1)!.rotation.y = handed;
+    }
+    cyl(x, y + 3.29, z, 0.035, 1.46, gray);
+    ball(x, y + 4.021, z, 0.124, amber);
+    glow(ground, x, y + 4.021, z, 2.4, 0xff9c39, 0.84);
+    glow(ground, x - s * 0.98, y + 2.192, z, 1.26, 0xff9933, 0.54);
+    box(x - s * 0.77, y + 2.32, z, 0.204, 0.062, 0.67, amber);
+  }
+  for (const [r, q] of [
+    [18, 1],
+    [23, -0.78],
+    [27, -1.16],
+    [37, -2],
+    [44, 2.92],
+    [57, 1.58],
+    [65, -0.7],
+    [71, 1.74],
+  ]) {
+    const y = fieldHeight(r, q);
+    cyl(s * r, y + 0.512, ez + q, 0.029, 1.3, rust);
+    cyl(s * r, y + 1.048, ez + q, 0.037, 0.082, amber);
+    box(s * r, y + 1.06, ez + q + 0.18, 0.027, 0.171, 0.37, rust);
+  }
+  const driftSnow = new Float32Array(8100);
+  for (let j = 0; j < driftSnow.length; j += 3) {
+    driftSnow[j] = s * (10 + rnd() * 79);
+    driftSnow[j + 1] = rnd() * 19;
+    driftSnow[j + 2] = ez + 30 - rnd() * 60;
+  }
+  const sprayGeo = new T.BufferGeometry();
+  sprayGeo.setAttribute("position", new T.BufferAttribute(driftSnow, 3));
+  const storm = new T.Points(
+    sprayGeo,
+    new T.PointsMaterial({
+      color: 0xd4e5f1,
+      size: 0.042,
+      opacity: 0.81,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  ground.add(storm);
+  changes.push((g, t, slow) => {
+    const f = g.suit[deck];
+    ground.visible = !!g.hatch[deck];
+    const [x, z] = g.pose[deck];
+    hunter.position.set(
+      s * f.hunter,
+      fieldHeight(f.hunter, f.offset),
+      ez + f.offset,
+    );
+    hunter.rotation.y = Math.atan2(
+      x - hunter.position.x,
+      z - hunter.position.z,
+    );
+    hunter.rotation.z = slow ? 0 : 0.044 * Math.sin(t * 0.006);
+    storm.position.y = slow ? -5 : -9 + ((t * 0.00067) % 5);
+    storm.position.z = slow ? 0 : 8 * Math.sin(t * 0.00031);
+    const [a, b] = stations.reduce(
+      (best, v) =>
+        Math.hypot(x - s * v[0], z - ez - v[1]) <
+        Math.hypot(x - s * best[0], z - ez - best[1])
+          ? v
+          : best,
+      stations[0] as (typeof stations)[number],
+    );
+    lightPool.position.set(s * (a - 1.36), fieldHeight(a, b) + 2.15, ez + b);
+    shimmer.position.copy(lightPool.position);
+    lightPool.intensity = ground.visible ? 8 : 0;
+  });
+
+  // A hand-laid line disappears under the cliff. Roof and side walls share one continuous shell.
+  const tunnel = new T.PlaneGeometry(1, 1, 40, 150);
+  const tp = tunnel.attributes.position;
+  for (let i = 0; i < tp.count; i++) {
+    const angle = tp.getX(i) * P * 1.33,
+      q = -35.5 + tp.getY(i) * 45;
+    const rr = tunnelAxis(q),
+      cross = q < -44 ? 4.71 : 3.81;
+    const ripple =
+      0.13 * Math.sin(q * 1.8 + angle * 4) +
+      0.09 * Math.sin(angle * 12 - q * 4);
+    const r =
+      rr + Math.sin(angle) * (cross + ripple + 0.24 * Math.cos(q * 0.82));
+    tp.setXYZ(
+      i,
+      s * r,
+      fieldHeight(rr, q) -
+        0.74 +
+        Math.cos(angle) * (5.06 + ripple + 0.3 * Math.sin(q)),
+      ez + q,
+    );
+  }
+  const caveMat = glacier.clone();
+  caveMat.side = T.DoubleSide;
+  caveMat.color.setRGB(0.165, 0.355, 0.456);
+  tunnel.computeVertexNormals();
+  surface.project(tunnel, glacier);
+  const shell = new T.Mesh(tunnel, caveMat);
+  shell.receiveShadow = true;
+  ground.add(shell);
+  const bed = new T.PlaneGeometry(1, 1, 32, 156),
+    vtx = bed.attributes.position;
+  for (let i = 0; i < vtx.count; i++) {
+    const q = -35.5 + vtx.getY(i) * 45,
+      r = tunnelAxis(q) + vtx.getX(i) * (q < -44 ? 9.48 : 7.8);
+    vtx.setXYZ(i, s * r, fieldHeight(r, q) - 0.007, ez + q);
+  }
+  bed.computeVertexNormals();
+  surface.project(bed, surface.ice);
+  const floorIce = surface.ice.clone();
+  floorIce.color.setRGB(0.143, 0.25, 0.335);
+  floorIce.side = T.DoubleSide;
+  const caveFloor = new T.Mesh(bed, floorIce);
+  caveFloor.receiveShadow = true;
+  ground.add(caveFloor);
+  for (const k of [-1, 1]) {
+    for (let j = 0; j < 8; j++) {
+      const q = -18 - j * 5;
+      crag(
+        ground,
+        s * (tunnelAxis(q) + k * 10.8),
+        2,
+        ez + q,
+        6,
+        10 + rnd() * 12,
+        7,
+        glacier,
+        0.02,
+      );
+      crag(
+        ground,
+        s * (tunnelAxis(q) + k * 5.47),
+        -3.11,
+        ez + q,
+        2.35,
+        3 + rnd() * 3,
+        3,
+        chunk,
+        0.03,
+      );
+    }
+  }
+  crag(ground, s * 60, 10, ez - 27, 8, 9.21, 12, glacier, 0.06);
+  crag(ground, s * 60, -0.5, ez - 61, 11, 9, 5, glacier, 0.06);
+  const cord: T.Vector3[] = [];
+  for (let j = 0; j < 178; j++) {
+    const q = 3 - j * 0.334,
+      r =
+        (q > -14 ? 60 - 0.423 * (q + 14) : tunnelAxis(q)) +
+        0.46 * Math.sin(q * 0.9);
+    cord.push(new T.Vector3(s * r, fieldHeight(r, q) + 0.054, ez + q));
+    if (j % 24 === 0 && j > 12) {
+      const a = q < -16 ? tunnelAxis(q) - 2.15 : r - 0.73;
+      cyl(s * a, fieldHeight(a, q) + 0.42, ez + q, 0.028, 1.25, black);
+      ball(s * a, fieldHeight(a, q) + 1.01, ez + q, 0.083, red);
+      glow(
+        ground,
+        s * a,
+        fieldHeight(a, q) + 1.01,
+        ez + q,
+        1.13,
+        0xff4016,
+        0.61,
+      );
+    }
+  }
+  put(
+    new T.TubeGeometry(new T.CatmullRomCurve3(cord), 285, 0.047, 8, false),
+    new T.MeshStandardMaterial({ color: 0x9c2116, emissive: 0x300300 }),
+    0,
+    0,
+    0,
+  );
+  const hutX = s * tunnelAxis(-55),
+    hutZ = ez - 55.3,
+    hutY = fieldHeight(Math.abs(hutX), -55);
+  box(hutX, hutY + 1.18, hutZ - 0.47, 5.32, 3.42, 0.69, surface.green, 0.08);
+  for (let i = -4; i <= 4; i++)
+    box(hutX + i * 0.63, hutY + 1.39, hutZ - 0.087, 0.056, 3.7, 0.193, steel);
+  box(hutX, hutY + 0.392, hutZ + 0.26, 3.21, 0.86, 0.83, wood, 0.038);
+  box(hutX, hutY + 0.82, hutZ + 0.32, 3.37, 0.058, 0.93, steel);
+  record(8, hutX, hutY + 1.39, hutZ + 0.09, 0, "ROSTER");
+  for (const k of [-1, 1]) {
+    const cup = put(
+      new T.CylinderGeometry(0.086, 0.068, 0.171, 24),
+      cream,
+      hutX + k * 0.64,
+      hutY + 0.939,
+      hutZ + 0.59,
+      0,
+      0,
+      0,
+      true,
+    );
+    const handle = put(
+      new T.TorusGeometry(0.049, 0.009, 8, 24),
+      cream,
+      hutX + k * 0.64 - 0.084,
+      hutY + 0.939,
+      hutZ + 0.59,
+      0,
+      0,
+      0,
+      true,
+    );
+    changes.push((g) => {
+      cup.visible = handle.visible = !g.records[8];
+    });
+    prop(
+      "old_military_crate",
+      hutX + 2.3 * k,
+      hutY - 0.11,
+      hutZ + 1.39,
+      1.18,
+      k * 0.22,
+      ground,
+    );
+  }
+  ink(
+    "EREBUS    /    WINTER CREW",
+    hutX,
+    hutY + 2.18,
+    hutZ + 0.09,
+    2.46,
+    0.18,
+    black,
+    "#c0bf98",
+  );
+  prop(
+    "hanging_industrial_lamp",
+    hutX,
+    hutY + 2.56,
+    hutZ + 1.26,
+    0.71,
+    0,
+    ground,
+    true,
+  );
+  glow(ground, hutX, hutY + 2.56, hutZ + 1.26, 2.3, 0xff8b43, 0.53);
+  const enter = lit("#ecd9a5");
+  for (const k of [-1, 1]) {
+    const x = s * 60 + k * 2.58;
+    cyl(x, -2.17, ez - 13.45, 0.058, 3.22, steel);
+    box(x, -0.762, ez - 13.45, 0.19, 0.38, 0.19, red, 0.022);
+    glow(ground, x, -0.73, ez - 13.45, 1.51, 0xed321b, 0.81);
+  }
+  ink(
+    "03   /   CREW QUARTERS",
+    s * 60,
+    -0.67,
+    ez - 13.43,
+    3.68,
+    0.28,
+    black,
+    "#ead2a6",
+  );
+  box(s * 60, -0.67, ez - 13.58, 5.28, 0.34, 0.165, steel);
+  const pointer = put(
+    new T.BoxGeometry(0.187, 0.15, 0.24),
+    enter,
+    hutX,
+    hutY + 2.52,
+    hutZ + 1.26,
+    0,
+    0,
+    0,
+    true,
+  );
+  changes.push((g, t, slow) => {
+    const [x, z] = g.pose[deck],
+      q = z - ez;
+    if (Math.abs(x) > 15 && q < -17) {
+      const depth = Math.min(1, (-q - 17) / 8);
+      sky.intensity *= 1 - depth * 0.93;
+      fill.intensity *= 1 - depth * 0.971;
+      scene.environmentIntensity = 0.103 - 0.092 * depth;
+      fog.color.lerp(new T.Color(0x081722), depth);
+      lightPool.position.copy(pointer.position);
+      lightPool.intensity = slow ? 5 : 5 + 0.95 * Math.sin(t * 0.014);
+      shimmer.position.copy(lightPool.position);
+    } else scene.environmentIntensity = 0.103;
+  });
+
   const flakes = new Float32Array(4500);
   for (let i = 0; i < flakes.length; i += 3) {
     flakes[i] = rnd() * 60 - 30;
@@ -1416,21 +2508,56 @@ export function build(scene: T.Scene, deck: Deck) {
     new T.PointsMaterial({ size: 0.043, color: 0xe4fcff }),
   );
   root.add(snow);
-  for (const [m, geos] of fixed) {
-    root.add(new T.Mesh(mergeGeometries(geos), m));
+  for (const [id, { material: m, geos }] of fixed) {
+    const combined = new T.Mesh(mergeGeometries(geos), m);
+    root.add(combined);
+    combined.castShadow = combined.receiveShadow =
+      m instanceof T.MeshStandardMaterial;
+    if (id.endsWith("ice")) ground.add(combined);
+    if (id.endsWith("engine"))
+      changes.push(
+        (g) =>
+          (combined.visible =
+            g.pose[deck][1] > 7 && Math.abs(g.pose[deck][0]) < 15),
+      );
+    if (id.endsWith("bridge"))
+      changes.push(
+        (g) =>
+          (combined.visible =
+            g.pose[deck][1] < 18 && Math.abs(g.pose[deck][0]) < 38),
+      );
     for (const geo of geos) geo.dispose();
   }
+  const contactShadow = put(
+    new T.PlaneGeometry(1.18, 1.09),
+    shade,
+    0,
+    0,
+    0,
+    -P / 2,
+    0,
+    0,
+    true,
+  );
+  changes.push((g) => {
+    const [a, b] = g.pose[other(deck)];
+    contactShadow.visible = g.online[other(deck)];
+    contactShadow.position.set(a, floorAt(a, b) + 0.035, b);
+  });
   const fog = new T.FogExp2(0x56748a, 0.03);
   scene.fog = fog;
   function frame(g: Game, t: number, slow: boolean) {
     crew(g, t);
-    changes.forEach((f) => f(g, t, slow));
-    fill.intensity = g.balance === 3 && !B ? 1.55 : 0.27;
+    lamp.intensity = g.suit[deck].torch ? 24 : 0;
+    lamp.shadow.autoUpdate = lamp.intensity > 0;
+
+    fill.intensity = g.balance === 3 && !B ? 1.08 : 0.19;
+    sky.intensity = g.balance === 3 ? (B ? 0.53 : 0.89) : 0.38;
     const cold = !!g.wake,
       out = g.balance === 3,
       pass = route(g),
       flash = t - g.beam < 2000;
-    warm.intensity = g.power ? 1.18 : 7;
+    warm.intensity = g.power ? 1.47 : 10;
     bay.color.set(cold && !g.clear ? 0xff2718 : 0xffb46a);
     alarm.intensity =
       (cold && !g.clear) || (g.sealed && !out)
@@ -1441,9 +2568,11 @@ export function build(scene: T.Scene, deck: Deck) {
     bulb.forEach((l, i) =>
       l.color.set(g.power ? "#443438" : ["#ff3027", "#ffb63d", "#56eda2"][i]),
     );
-    gate.visible = cold && !out;
-    marsh.visible = !!g.shared && !out;
-    horizon.visible = out;
+    gate.visible = !out && g.pose[deck][1] < 9;
+    gate.position.z = cold ? 0 : -28;
+    gate.position.y = cold ? 0 : -58;
+    marsh.visible = !!g.shared && !out && g.pose[deck][1] < 9;
+    horizon.visible = out && !!g.hatch[deck] && Math.abs(g.pose[deck][0]) > 1;
     sun.visible = !B;
     leviathan.visible = B;
     bird.position.x = (pass.bird - 1) * 3.45;
@@ -1459,15 +2588,16 @@ export function build(scene: T.Scene, deck: Deck) {
     snow.position.y = slow ? -7 : -6 - ((t * 0.001) % 6);
     const age = Math.max(0, (t - (g.hatch[deck] || t)) * 0.001);
     fog.density = out
-      ? B
-        ? 0.012
-        : 0.019 + 0.052 * Math.exp(-age * 0.6)
+      ? (B ? 0.03 : 0.032) +
+        0.011 * Math.sin(Math.min(P, Math.abs(g.pose[deck][0]) * 0.04)) +
+        0.036 * Math.exp(-age * 0.58)
       : marsh.visible
         ? 0.053
         : 0.024;
-    fog.color.set(out ? (B ? 0x38526b : 0xc7daca) : 0x587085);
+    fog.color.set(out ? (B ? 0x24374a : 0x879ea4) : 0x435b68);
+    changes.forEach((f) => f(g, t, slow));
     leviathan.position.z = 15 + Math.sin((age - 4) * 0.48) * 10;
-    leviathan.position.x = -19 - Math.sin(age * 0.27) * 2;
+    leviathan.position.x = -12 - Math.sin(age * 0.27) * 1.67;
     leviathan.position.y = -5.06 + Math.sin(age * 0.98) * 0.242;
     spume.visible = B;
     spume.position.copy(leviathan.position);
@@ -1478,7 +2608,7 @@ export function build(scene: T.Scene, deck: Deck) {
       a.rotation.z = Math.sin(age * 2 + i) * 0.038;
     });
     horizon.position.z = B ? 0 : Math.sin(age * 0.08) * 3;
-    if (!slow) {
+    if (!slow && (g.pose[deck][1] < 4 || g.hatch[deck])) {
       for (let i = 0; i < seaPos.count; i++) {
         const x = seaPos.getX(i),
           z = seaPos.getZ(i);
@@ -1494,18 +2624,22 @@ export function build(scene: T.Scene, deck: Deck) {
         );
       }
       seaPos.needsUpdate = true;
+      oceanGeo.computeVertexNormals();
     }
   }
   return {
     frame,
     hits,
+    lamp,
     dispose() {
+      surface.dispose();
       scene.remove(root);
       scene.fog = null;
       root.traverse((o) => {
         if (o instanceof T.Mesh || o instanceof T.Points) {
           o.geometry.dispose();
-          o.material.map?.dispose();
+          for (const map of Object.values(o.material))
+            if (map instanceof T.Texture) map.dispose();
           o.material.dispose();
         }
       });

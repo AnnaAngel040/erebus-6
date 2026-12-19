@@ -35,12 +35,19 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
       op("b", "knock");
       assert.equal(g.knock, 0);
 
+      t += 60000;
+      op("a", "tick");
+      assert.equal(g.wake, 0);
+      g.pose.A = [-1.5, 1, 0];
+      g.pose.B = [-2, 24.1, 0];
+      op("a", "check");
+      op("b", "check");
       t += 30000;
       op("a", "tick");
       t += 3500;
       function go(id: string) {
         const d = id === "a" ? "A" : "B";
-        for (let i = 0; i < 250; i++) {
+        for (let i = 0; i < 800; i++) {
           const a = guide(g, d);
           if (a.step < 0.01) return;
           const [x, z] = g.pose[d],
@@ -177,6 +184,10 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
         go(id);
         op(id, "hatch");
         go(id);
+        assert.equal(g.end, 0);
+        op(id, "inspect", id === "a" ? 4 : 5);
+        go(id);
+        op(id, "verdict", 1);
       }
       assert.ok(g.end);
     },

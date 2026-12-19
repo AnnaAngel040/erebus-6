@@ -77,9 +77,18 @@ try {
   };
   const go = async (p, goal) => {
     const d = p === a ? "A" : "B";
-    await p.keyboard.down("Shift");
+    if (!state.outside[d]) await p.keyboard.down("Shift");
+    await p.locator(".chart, .ledger").waitFor({ state: "hidden" });
     await p.keyboard.down("g");
-    await wait(() => goal(state.pose[d]), "walk " + d, 27000);
+    const repeat = setInterval(
+      () => p.keyboard.down("g").catch(() => {}),
+      1300,
+    );
+    try {
+      await wait(() => goal(state.pose[d]), "walk " + d, 92000);
+    } finally {
+      clearInterval(repeat);
+    }
     await sleep(480);
     await p.keyboard.up("g");
     await p.keyboard.up("Shift");
@@ -192,12 +201,13 @@ try {
   await wait(() => state.fix, "fix");
   await pair((p) => p.locator(".chart button").click());
   await wait(() => state.shared, "door");
+  await sleep(900);
   await pair((p, A) =>
     go(p, ([x, z]) => state.met || (A ? z > 11.5 : z < 14.45)),
   );
   await wait(() => state.met, "meet");
   await snap(a, "meeting");
-  await sleep(2900);
+  await sleep(3650);
   await pair((p, A) => desk(p, true, A ? -3.1 : 3.21));
   await snap(a, "gate");
   await snap(b, "helm");
@@ -245,6 +255,18 @@ try {
   await pair((p, A) => go(p, ([x]) => Math.abs(x) > 12));
   await snap(a, "thoth");
   await snap(b, "leviathan");
+  await pair((p) => go(p, ([x]) => Math.abs(x) > 30.42));
+  await pair((p) => p.keyboard.press("e"));
+  await wait(() => state.records[4] && state.records[5], "field tapes");
+  await snap(a, "letter");
+  await snap(b, "recording");
+  await pair((p) => p.keyboard.press("j"));
+  await pair((p) => p.locator(".ledger").waitFor({ state: "hidden" }));
+  await pair((p) => p.keyboard.press("Space"));
+  await pair((p) => go(p, ([x]) => Math.abs(x) > 73.44));
+  await pair((p) => p.keyboard.press("e"));
+  await snap(a, "choice");
+  await pair((p) => p.getByText("Broadcast to all ships").click());
   await pair((p) => p.locator(".titleEnd").waitFor({ timeout: 14000 }));
   await snap(a, "end");
   await pair((p) => p.getByText("Replay").click());

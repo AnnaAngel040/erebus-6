@@ -1,3 +1,5 @@
+import { Journal, FieldHUD, files } from "./Journal";
+import { outcome } from "../../packages/field";
 import { guide, zone, near } from "../../packages/ship";
 import { Story } from "./Story";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -30,7 +32,7 @@ export function Briefing({ d }: { d: Deck }) {
           : "You’re in Engineering. The emergency bell can reach your partner on the bridge even if the intercom fails."}
       </p>
       <small>Drag to look　·　WASD move　·　Scroll over dials</small>
-      <small>Tab checklist　·　Hold G to follow the route</small>
+      <small>J field diary　·　Tab checklist　·　Hold G for directions</small>
     </aside>
   );
 }
@@ -113,7 +115,10 @@ function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
           </text>
         </g>
       </svg>
-      <div>The Directorate mapped this passage before we left port.</div>
+      <div>
+        They surveyed both sides of the Wall eleven years ago. Why send us to
+        take the same samples?
+      </div>
       <button className="bare" onClick={exit}>
         {waiting
           ? "Waiting for partner…"
@@ -262,6 +267,25 @@ export function Watch({
   const b = d === "B",
     intro = !!g.wake && t - g.wake < 3200,
     nav = !!g.reveal && t >= g.reveal;
+  const [page, open] = useState(-2),
+    [transmit, radio] = useState(false);
+  const book = page !== -2;
+  useEffect(() => {
+    if (!book && !transmit) return;
+    function close(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        open(-2);
+        radio(false);
+      }
+    }
+    window.addEventListener("keydown", close, true);
+    return () => window.removeEventListener("keydown", close, true);
+  }, [book, transmit]);
+  useEffect(() => {
+    open(-2);
+    radio(false);
+  }, [g.start, g.wake, g.chart, g.suit[d].rescue]);
   const [credits, setCredits] = useState(false);
   const [scope, R] = useState(false),
     [chat, C] = useState(false),
@@ -289,6 +313,17 @@ export function Watch({
   function use(id: string, step?: number) {
     if (intro || modal || chart) return;
 
+    if (id.startsWith("file")) {
+      const i = Number(id.slice(4));
+      adjust("inspect", i);
+      open(i);
+      click();
+      return;
+    }
+    if (id === "mast") {
+      radio(true);
+      return;
+    }
     if (id === "log")
       return say(
         "23:38  /  Directorate-6 pushed a remote door lock. Breach 04. — Jonas",
@@ -385,7 +420,14 @@ export function Watch({
         return;
       if (e.repeat && !["ArrowLeft", "ArrowRight"].includes(e.code)) return;
 
-      if (g.shared && e.code === "Space") send("wave");
+      if (e.code === "KeyJ" && !scope && !chart) {
+        open(book ? -2 : -1);
+        radio(false);
+        return;
+      }
+      if (book || transmit) return;
+      if (e.code === "KeyF") send("lamp");
+      if (g.shared && e.code === "Space") send(g.outside[d] ? "decoy" : "wave");
       if (e.code === "KeyR" && b && nav && !g.fix && near(g, d, -3.62, 22.52))
         R(!scope);
       if (e.code === "Enter" && g.comms) {
@@ -416,6 +458,7 @@ export function Watch({
       <main className="titleEnd">
         <small>R/V EREBUS–6　 /　 OUTSIDE BREACH 04</small>
         <h1>BEYOND THE ICE WALL</h1>
+        <p>{outcome(g)}</p>
         {credits && (
           <p>
             Maren & Ellis　/　Christmas Eve Watch
@@ -423,6 +466,8 @@ export function Watch({
             R/V Erebus–6 • Directorate–6
             <br />
             Built with Three.js, React and Web Audio
+            <br />
+            CC0 materials & props • Poly Haven
             <br />
             Synthetic voices • IBM Plex Mono & Barlow Condensed
           </p>
@@ -434,7 +479,11 @@ export function Watch({
         <button onClick={exit}>Leave expedition</button>
       </main>
     );
-  const cap = control(g, d, t, hover);
+  const cap = hover.startsWith("file")
+    ? "[E] Examine • " + files[Number(hover.slice(4))][1]
+    : hover === "mast"
+      ? "[E] Open the shortwave radio"
+      : control(g, d, t, hover);
   const notice =
     toast.until > t
       ? toast.msg
@@ -454,7 +503,17 @@ export function Watch({
       >
         <Suspense fallback={null}>
           <DeckScene
-            paused={modal || intro || chart || scope || chat}
+            paused={
+              book ||
+              transmit ||
+              g.end > 0 ||
+              t - g.suit[d].rescue < 2400 ||
+              modal ||
+              intro ||
+              chart ||
+              scope ||
+              chat
+            }
             reduced={reduced}
             onUse={use}
             hover={O}
@@ -488,7 +547,7 @@ export function Watch({
               )}
 
               <div className="moves">
-                WASD walk · Drag look · Shift run · Hold G → {way.name}{" "}
+                J diary · F lamp · WASD · Drag · Hold G → {way.name}{" "}
                 {way.distance.toFixed(1)}m
               </div>
             </>
@@ -539,7 +598,19 @@ export function Watch({
         </>
       )}
       {!intro && !chart && !(g.end && t >= g.end) && (
-        <Clipboard g={g} d={d} t={t} modal={modal} />
+        <>
+          {!book && !transmit && <Clipboard g={g} d={d} t={t} modal={modal} />}
+          {!!g.outside[d] && (
+            <FieldHUD
+              g={g}
+              d={d}
+              t={t}
+              transmit={transmit}
+              close={() => radio(false)}
+            />
+          )}
+          {book && <Journal g={g} d={d} page={page} open={open} />}
+        </>
       )}{" "}
     </main>
   );

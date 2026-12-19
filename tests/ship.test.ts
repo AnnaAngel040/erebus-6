@@ -56,7 +56,8 @@ for (const step of [200, 300, 850])
       const g = initial("MRT8KX");
       g.online.A = g.online.B = g.solo = true;
       g.start = 100000;
-      for (let t = g.start; t < g.start + 310000 && !g.end; t += step) {
+      g.checked.A = true;
+      for (let t = g.start; t < g.start + 460000 && !g.end; t += step) {
         const send = (op: Op, value?: number) => act(g, "A", { op, value }, t);
         advance(g, t);
         bot(g, t);
@@ -93,7 +94,9 @@ for (const step of [200, 300, 850])
         } else if (g.balance < 3) {
           send("radio");
           send("light");
-        } else send("hatch");
+        } else if (!g.hatch.A) send("hatch");
+        else if (!g.records[4]) send("inspect", 4);
+        else send("verdict", 1);
       }
       assert.ok(g.end, JSON.stringify(g));
     },
