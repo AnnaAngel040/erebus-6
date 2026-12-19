@@ -3,8 +3,9 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 export function finishes(root: T.Group) {
   const textures = new Map<string, T.Texture>(),
     loader = new T.TextureLoader();
-  function texture(id: string, normal = false) {
-    const key = id + (normal ? "_nor_gl" : "_Diffuse");
+  function texture(id: string, normal: boolean | "rough" = false) {
+    const key =
+      id + (normal === "rough" ? "_Rough" : normal ? "_nor_gl" : "_Diffuse");
     if (!textures.has(key)) {
       const map = loader.load("/surfaces/" + key + ".jpg");
       if (!normal) map.colorSpace = T.SRGBColorSpace;
@@ -28,12 +29,14 @@ export function finishes(root: T.Group) {
       map: texture(id),
       normalMap: texture(id, true),
       normalScale: new T.Vector2(depth, depth),
-      roughness: rough,
+      roughnessMap: texture(id, "rough"),
+      roughness: rough * 1.35,
       metalness: metal,
     });
     m.userData.scale = scale;
     return m;
   }
+  const mud = paint("brown_mud", 0xa5b5ab, 3.1, 0.42, 0.05, 0.87, 1.45);
   const iron = paint("metal_plate_02", 0xc4e0fa, 2, 0.47, 0.47, 0.62, 2.6),
     deck = paint("blue_metal_plate", 0xdbebff, 2.8, 0.53, 0.28, 0.73, 1.45),
     paintwork = paint("metal_plate_02", 0xfffaef, 1.6, 0.69, 0.16, 0.28, 4),
@@ -134,6 +137,7 @@ export function finishes(root: T.Group) {
     ice,
     stone,
     iron,
+    mud,
     grate,
     deck,
     green,

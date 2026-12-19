@@ -1,6 +1,6 @@
 import { Journal, FieldHUD, files } from "./Journal";
-import { outcome } from "../../packages/field";
-import { guide, zone, near } from "../../packages/ship";
+import { canInspect, outcome, vaultReady } from "../../packages/field";
+import { zone, near } from "../../packages/ship";
 import { Story } from "./Story";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
@@ -32,7 +32,7 @@ export function Briefing({ d }: { d: Deck }) {
           : "You’re in Engineering. The emergency bell can reach your partner on the bridge even if the intercom fails."}
       </p>
       <small>Drag to look　·　WASD move　·　Scroll over dials</small>
-      <small>J field diary　·　Tab checklist　·　Hold G for directions</small>
+      <small>J field diary　·　Tab checklist　·　F lamp　·　C crouch</small>
     </aside>
   );
 }
@@ -97,6 +97,15 @@ function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
           </text>
           <text x="500" y="48" fill="#ffc16d">
             04 / SENTINEL’S GATE
+          </text>
+          <text x="191" y="82">
+            TIGER’S GATE
+          </text>
+          <text x="16" y="245">
+            SERPENT’S GATE
+          </text>
+          <text x="174" y="445">
+            LEVIATHAN’S GATE
           </text>
           <text x="475" y="247">
             ATLAS
@@ -238,7 +247,7 @@ function Scope({
         {now() - g.scopeMiss < 1800
           ? "TARGET NOT CENTERED"
           : g.sun && g.moon
-            ? "Tell A both numbers  ·  Hold T or press Enter"
+            ? "Both marks saved • Opening the hidden chart"
             : direction + "   /   ← → Turn   ·   Shift Fine   ·   Space Mark"}
       </div>
       <button className="bare" onClick={close}>
@@ -301,12 +310,10 @@ export function Watch({
   const chart = !!g.chart && t >= g.chart && !g.shared;
   const live = useRef({
     duct: g.duct,
-    trim: g.trim[d],
-    course: g.course,
+
     time: 0,
   });
-  if (t - live.current.time > 600)
-    live.current = { duct: g.duct, trim: g.trim[d], course: g.course, time: 0 };
+  if (t - live.current.time > 600) live.current = { duct: g.duct, time: 0 };
   function say(msg: string, ms = 2900) {
     N({ msg, until: now() + ms });
   }
@@ -315,6 +322,11 @@ export function Watch({
 
     if (id.startsWith("file")) {
       const i = Number(id.slice(4));
+      if (i === 8 && !vaultReady(g))
+        return say(
+          "Both shelter signals are needed • Check the first post on each shore",
+        );
+      if (!canInspect(g, d, i)) return say("Move closer to read the file");
       adjust("inspect", i);
       open(i);
       click();
@@ -332,7 +344,7 @@ export function Watch({
     if (id === "card") {
       send("card");
       return say(
-        "Maren & Ellis — Double pay for Christmas. If they ask, you never saw Survey 03. — Jonas",
+        "Maren & Ellis — Merry Christmas. I left the dispatch slip on my locker in the mess. Ask who gets the other dinners. — Jonas",
         6500,
       );
     }
@@ -340,10 +352,7 @@ export function Watch({
       send("check");
       return;
     }
-    if (id.startsWith("cord")) {
-      send("cord");
-      return;
-    }
+
     if (id.startsWith("hatch")) {
       send("hatch");
       return;
@@ -365,45 +374,31 @@ export function Watch({
       click();
       return;
     }
+    if (id === "note") {
+      read(!reading);
+      return;
+    }
     if (!g.wake || g.fix) return;
     if (id === "scope" && nav && b) {
       R(true);
       return;
     }
     const l = live.current;
-    if (id === "note" || (nav && !b && (id === "gyro" || id === "screen"))) {
+    if (nav && !b && (id === "gyro" || id === "screen")) {
       read(!reading);
       return;
     }
-    if (["screen", "gyro", "helm", "lock"].includes(id)) {
-      if (!nav) return;
-      if (b) {
-        R(true);
-        return;
-      }
-      if (id === "lock") {
-        send("lock");
-        click();
-        return;
-      }
-      l.course = wrap(l.course + (step ?? 1));
-      adjust("course", l.course);
-    } else if ((id === "knock" || (b && id === "duct")) && !g.fan) {
+    if ((id === "knock" || (b && id === "duct")) && !g.fan) {
       if (step === undefined) send("knock");
       return;
     } else if (id === "duct" && !g.power) {
       l.duct = (wrap(l.duct + (step ?? 1) - 1) % 4) + 1;
       adjust("duct", l.duct);
     } else if (id === "transfer" && !g.fan) send("transfer");
-    else if (id === "trim" && g.fan && !g.clear) {
-      l.trim =
-        step === undefined
-          ? (l.trim + 5) % 105
-          : Math.min(100, Math.max(0, l.trim + step * 5));
-      adjust("trim", l.trim);
-    } else if (id.startsWith("jack") && g.clear && !g.comms && g.cord[d]) {
-      if (Number(id[4]) === failed(g, d)) return say("Damaged jack", 1800);
-      adjust("jack", Number(id[4]));
+    else if (id.startsWith("jack") && g.clear && !g.comms) {
+      if (Number(id[4]) !== g.good)
+        return say("Line dead • use the green socket");
+      adjust("jack", g.good);
     } else return;
     l.time = now();
     click();
@@ -438,20 +433,11 @@ export function Watch({
         e.preventDefault();
         send("knock");
       }
-      if (
-        !b &&
-        nav &&
-        !g.fix &&
-        ["ArrowLeft", "ArrowRight"].includes(e.code) &&
-        now() - live.current.time > 68
-      )
-        use("helm", (e.code === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 10 : 1));
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
   const msg = g.chat.at(-1),
-    way = guide(g, d),
     ended = !!g.end && t >= g.end + 5000;
   if (ended)
     return (
@@ -489,9 +475,7 @@ export function Watch({
       ? toast.msg
       : t - g.trip < 2000 && !g.power
         ? "Vent doesn’t match the bell"
-        : !b && t - g.miss < 1900 && !g.fix && g.miss !== g.scopeMiss
-          ? "Course rejected • check both numbers"
-          : "";
+        : "";
   return (
     <main className="play">
       <div
@@ -507,7 +491,7 @@ export function Watch({
               book ||
               transmit ||
               g.end > 0 ||
-              t - g.suit[d].rescue < 2400 ||
+              t - g.suit[d].rescue < 3600 ||
               modal ||
               intro ||
               chart ||
@@ -523,6 +507,7 @@ export function Watch({
       <div className="glass" />
       <Story g={g} d={d} t={t} />
       {intro && <div className="blackout" />}
+      {!!g.end && t - g.end > 4300 && <div className="cutBlack" />}
       {!intro && !(g.end && t >= g.end) && (
         <>
           {scope && !g.fix && (
@@ -536,19 +521,13 @@ export function Watch({
               {reading && (
                 <button className="pencil" onClick={() => read(false)}>
                   Jonas • Survey 03　 ×<br />
-                  Subtract 180° from Moon.
+                  One moon behind us. A different sun ahead.
                   <br />
-                  Add Sun, then divide by 2.
-                  <br />
-                  (240° − 180° + 80°) ÷ 2 = 70°
-                  <br />
-                  Set COURSE and pull LOCK.
+                  Save both in the mast scope to see the passage.
                 </button>
               )}
-
               <div className="moves">
-                J diary · F lamp · WASD · Drag · Hold G → {way.name}{" "}
-                {way.distance.toFixed(1)}m
+                J diary · F lamp · WASD walk · Drag look · E use
               </div>
             </>
           )}

@@ -1,159 +1,195 @@
 import type { Game, Deck } from "./game";
-import { sign, exitZ } from "./ship";
-export const stations = [
-  [32, -4],
-  [53, 4],
-  [75, 0],
-] as const;
-// Distances are measured out from each side of the ship.
-export const ridges = [
-  [23, 6, 3],
-  [32, 9, 4],
-  [43, -9, 4],
-  [52, -6, 3.5],
-  [62, 11, 4],
-  [70, -9, 4],
-  [78, 9, 3],
-];
-export const fieldHeight = (r: number, q: number) =>
-  -3.86 +
-  Math.min(1, Math.max(0, (r - 15) / 5)) *
-    (0.34 * Math.sin(0.21 * r + 0.09 * q) +
-      0.18 * Math.cos(q * 0.48) +
-      0.11 * Math.sin(r * 0.84 + q * 0.32) +
-      0.05 * Math.cos(1.7 * r - q * 0.93) +
-      0.28);
-export const width = (r: number) =>
-  Math.min(16, 1.45 + (r - 15) * 1.22, 1.8 + 1.16 * (83 - r)) +
-  0.45 * Math.sin((r - 15) * 0.48);
-// The tide tunnel leaves the main trail opposite the weather post.
-export const tunnelAxis = (q: number) => 60 + 2.46 * Math.sin((q + 16) * 0.16);
-export function onIce(r: number, q: number) {
-  if (
-    q < -13 &&
-    q > -55 &&
-    Math.abs(r - tunnelAxis(q)) < (q < -44 ? 3.17 : 2.3)
-  )
-    return true;
-  return (
-    r <= 82 &&
-    Math.abs(q) < width(r) - 0.48 &&
-    !ridges.some(([a, b, w]) => Math.hypot(r - a, q - b) < w * 0.91) &&
-    !stations.some(
-      ([a, b], i) =>
-        Math.abs(q - b) < (i === 2 ? 0.85 : 2.1) &&
-        r > a - 0.35 &&
-        r < a + (i === 2 ? 1.6 : 2),
-    )
-  );
-}
+import { sign, exitZ, camps, tunnelAxis } from "./terrain";
+import { worlds } from "./collision";
 export const suit = () => ({
   heat: 100,
+  battery: 100,
+  crouch: false,
+  damage: 0,
   torch: false,
   last: 0,
   noise: 0,
   attention: 0,
-  hunter: 44,
-  offset: 11,
+  lit: 0,
+  hunter: 41,
+  offset: -1.8,
   checkpoint: 0,
   rescue: 0,
   cause: "",
   distract: 0,
   vote: 0,
+  charge: 0,
+  trail: 0,
 });
-export const area = (g: Game, d: Deck) => {
+export function area(g: Game, d: Deck) {
   const [x, z] = g.pose[d],
     r = Math.abs(x),
     q = z - exitZ(d);
-  const camp = stations.findIndex(
-    ([a, b]) => Math.hypot(r - a + 1.15, q - b) < 3.25,
+  const camp = camps(d).findIndex(
+    ([a, b]) => Math.hypot(r - a + 1.15, q - b) < 3.1,
   );
-  const warm = r < 16 || camp !== -1 || q < -47;
+  const warm = r < 16 || camp >= 0 || q < -47;
   return { camp, warm, r, q };
-};
+}
 export const found = (g: Game, d: Deck) => g.records[d === "A" ? 4 : 5];
+export const vaultReady = (g: Game) => g.records[4] && g.records[5];
 export function updateField(g: Game, d: Deck, t: number) {
   if (!g.outside[d] || g.end) return;
   const f = g.suit[d],
-    dt = f.last ? Math.min(1, (t - f.last) / 1000) : 0;
-  if (dt < 0.08 && f.last) return;
+    dt = f.last ? Math.min(0.9, (t - f.last) / 1000) : 0;
+  if (f.last && dt < 0.075) return;
   f.last = t;
-  if (!g.online.A || !g.online.B) return;
-  const { camp, warm, r, q } = area(g, d);
+  if (!g.online.A || !g.online.B || t - f.rescue < 3600) return;
+  const { camp, warm, r, q } = area(g, d),
+    s = sign(d),
+    ez = exitZ(d);
   if (camp >= 0 && camp < 2) f.checkpoint = camp + 1;
-  const lured = t - f.distract < 16000;
-  const dist = Math.hypot(f.hunter - r, f.offset - q);
-  const covered = ridges.some(([a, b, w]) => {
-    const k = Math.min(
-      1,
-      Math.max(
-        0,
-        ((a - r) * (f.hunter - r) + (b - q) * (f.offset - q)) /
-          Math.max(0.01, dist * dist),
-      ),
-    );
-    return (
-      Math.hypot(r + k * (f.hunter - r) - a, q + k * (f.offset - q) - b) <
-      w * 0.86
-    );
-  });
-
-  const noticed =
-    !lured &&
-    !warm &&
-    !covered &&
-    r > 20 &&
-    (f.torch || t < f.noise || dist < 4.3);
-  f.attention = Math.min(
-    1,
-    Math.max(0, f.attention + dt * (noticed ? 0.21 : -0.23)),
+  const world = worlds[d],
+    dx = (f.hunter - r) * s,
+    dz = f.offset - q,
+    dist = Math.hypot(dx, dz);
+  const covered = world.cover(
+    s * r,
+    ez + q,
+    s * f.hunter,
+    ez + f.offset,
+    f.crouch,
   );
-  const hunting = !lured && !warm && f.attention > 0.08;
-  const target =
-    f.offset < -16
-      ? tunnelAxis(f.offset)
-      : hunting
-        ? q < -15
+  const facing =
+    -(Math.sin(g.pose[d][2]) * dx + Math.cos(g.pose[d][2]) * dz) /
+    Math.max(0.01, dist);
+  const lured = !!f.distract && t - f.distract < 16000;
+  const visible = !lured && !warm && !covered && dist < 23;
+  const light = visible && f.torch && facing > 0.86;
+  f.lit = light ? f.lit + dt : 0;
+  const heard = !lured && !warm && t < f.noise && dist < 26;
+  if ((f.lit >= 1.08 || heard) && t >= f.charge) {
+    f.charge = t + 5600;
+    f.trail = t + 14700;
+    f.attention = 1;
+  }
+  if (lured) {
+    f.charge = 0;
+    f.trail = 0;
+    f.attention = 0;
+  }
+  const charging = !warm && t < f.charge;
+  const tracking = t < f.trail && !lured;
+  const notices = visible && (light || (tracking && !f.crouch && dist < 12));
+  if (!charging)
+    f.attention = Math.max(
+      0,
+      Math.min(1, f.attention + dt * (notices ? 0.69 : -0.38)),
+    );
+  const hunting = charging || (!warm && tracking && f.attention > 0.05);
+  // A Sentinel at rest stays rooted. The cliff predator paces along the cable.
+  const moving = hunting || lured || tracking || d === "B";
+  const a = lured
+    ? 24
+    : hunting
+      ? r
+      : tracking
+        ? r < 46
+          ? 41
+          : 63
+        : 51 + 12 * Math.sin(t * 0.00022);
+  const b = lured
+    ? 2
+    : hunting
+      ? q
+      : tracking
+        ? 0
+        : 2.8 * Math.sin(t * 0.00031);
+  if (moving) {
+    const ta =
+      f.offset < -15
+        ? tunnelAxis(f.offset + (b > f.offset ? 1 : -1))
+        : b < -15
           ? 60
-          : r
-        : lured
-          ? 36
-          : 46 + 13 * Math.sin(t * 0.034e-3);
-  const sideways = hunting ? q : lured ? -13 : 8 * Math.cos(t * 0.061e-3);
-  const move = dt * (hunting ? 1.05 + f.attention * 2.3 : 1.15);
-  const step = Math.min(
-    1,
-    move / Math.max(0.01, Math.hypot(target - f.hunter, sideways - f.offset)),
+          : a;
+    const angle = Math.atan2(b - f.offset, ta - f.hunter);
+    const travel = Math.min(
+      Math.hypot(ta - f.hunter, b - f.offset),
+      dt *
+        (charging
+          ? 5.95
+          : hunting
+            ? 3.45
+            : lured
+              ? 4.1
+              : tracking
+                ? 1.14
+                : 0.65),
+    );
+    for (const turn of [0, 0.78, -0.78, 1.45, -1.45]) {
+      const [x, z] = world.move(
+        g,
+        s * f.hunter,
+        ez + f.offset,
+        s * Math.cos(angle + turn) * travel,
+        Math.sin(angle + turn) * travel,
+        0.32,
+      );
+      if (Math.hypot(x * s - f.hunter, z - ez - f.offset) < travel * 0.23)
+        continue;
+      f.hunter = s * x;
+      f.offset = z - ez;
+      break;
+    }
+  }
+  f.battery = Math.max(
+    0,
+    Math.min(
+      100 - f.damage,
+      f.battery + dt * (warm ? 3.7 : f.torch ? -1.34 : 0),
+    ),
   );
-  const tx = f.hunter + (target - f.hunter) * step,
-    tq = f.offset + (sideways - f.offset) * step;
-  if (onIce(tx, tq)) {
-    f.hunter = tx;
-    f.offset = tq;
-  } else if (onIce(tx, f.offset)) f.hunter = tx;
-  else if (onIce(f.hunter, tq)) f.offset = tq;
-  else f.hunter += Math.sign(46 - f.hunter) * Math.min(move, 0.12);
-  f.heat = Math.min(100, Math.max(0, f.heat + dt * (warm ? 9 : -1.05)));
-  if (f.heat <= 0 || (hunting && dist < 1.7 && f.attention > 0.62)) {
-    f.cause = f.heat <= 0 ? "Exposure" : "A Sentinel found you";
-    const [a, b] = stations[f.checkpoint - 1] ?? [16, 0];
-    g.pose[d] = [sign(d) * (a - 1.5), exitZ(d) + b, (-sign(d) * Math.PI) / 2];
+  if (!f.battery) f.torch = false;
+  f.heat = Math.min(
+    100,
+    Math.max(
+      0,
+      f.heat + dt * (warm ? 6.2 : f.crouch && covered ? -0.54 : -1.06),
+    ),
+  );
+  if (
+    !f.heat ||
+    (!covered &&
+      hunting &&
+      f.attention > 0.38 &&
+      Math.hypot(f.hunter - r, f.offset - q) < 1.58)
+  ) {
+    const [u, v] = camps(d)[f.checkpoint - 1] ?? [16, 0];
+    const cause = !f.heat
+      ? "Hypothermia"
+      : d === "A"
+        ? "Sentinel strike"
+        : "Marsh predator";
+    g.pose[d] = [s * (u - 1.65), ez + v, (-s * Math.PI) / 2];
     Object.assign(f, {
+      cause,
       rescue: t,
-      heat: 75,
+      damage: Math.min(66, f.damage + 22),
+      heat: 24,
       noise: 0,
-      attention: 0,
+      lit: 0,
+      attention: 0.76,
+      charge: 0,
+      distract: 0,
+      trail: t + 40000,
+      battery: 12,
       torch: false,
-      hunter: 46,
-      offset: -10,
+      crouch: false,
     });
   }
 }
-export function investigate(g: Game, d: Deck, id: number, t: number) {
+export function canInspect(g: Game, d: Deck, id: number) {
+  if (!Number.isInteger(id) || id < 0 || id >= 9) return false;
   const [x, z] = g.pose[d],
     s = sign(d);
   if (id === 8) {
     if (
+      !vaultReady(g) ||
       !g.outside[d] ||
       Math.hypot(x * s - tunnelAxis(-55), z - exitZ(d) + 55.3) > 2.56
     )
@@ -162,13 +198,13 @@ export function investigate(g: Game, d: Deck, id: number, t: number) {
     const [a, b] = [
       [-5.36, 9.6],
       [5.36, 14.65],
-      [-3.25, 3.7],
+      [3.26, 7.14],
       [3.1, 27.94],
     ][id];
     if (Math.hypot(x - a, z - b) > 2.42 || (id < 2 && Math.abs(x) < 2)) return;
   } else {
     const i = id < 6 ? 0 : 1,
-      [a, b] = stations[i];
+      [a, b] = camps(d)[i];
     if (
       !g.outside[d] ||
       id !== 4 + 2 * i + Number(d === "B") ||
@@ -176,14 +212,28 @@ export function investigate(g: Game, d: Deck, id: number, t: number) {
     )
       return;
   }
-  if (!g.records[id]) g.records[id] = t;
+  return true;
 }
+export function investigate(g: Game, d: Deck, id: number, t: number) {
+  if (canInspect(g, d, id) && !g.records[id]) g.records[id] = t;
+}
+export const reply = (g: Game) =>
+  g.suit.A.vote !== g.suit.B.vote
+    ? "splitReply"
+    : g.suit.A.vote === 2
+      ? "sealedReply"
+      : g.records.every(Boolean)
+        ? "openReply"
+        : "fleetReply";
 export function outcome(g: Game) {
-  if (g.suit.A.vote === 2 && g.suit.B.vote === 2)
-    return "The receiver goes silent. At dawn two more contractors sign the Christmas watch sheet. Your signatures are still wet.";
-  if (g.suit.A.vote !== g.suit.B.vote)
-    return "One copy escapes. The other comes back in your own voice, dated a year before the voyage. Both give the same warning. Stay away from the Wall.";
-  if (g.records.every(Boolean))
-    return "All nine exhibits reach the mainland. In the uncut recording, Jonas reads your names from a relief roster. He signed it eleven years ago.";
-  return "Twelve fishing boats acknowledge receipt. Then a thirteenth. Survey 03 asks if you can see the lights on the far side of the mountains.";
+  switch (reply(g)) {
+    case "sealedReply":
+      return "Both carriers go quiet. The pumps seal Breach 04. Directorate–6 files the loss of Survey 03 as a weather incident.";
+    case "splitReply":
+      return "One aerial stays live. A single trawler receives the crossing coordinates before the Directorate jams the channel. Its course changes south.";
+    case "openReply":
+      return "The global fleet receives all nine files and the warning about the siphon. Ships turn to form a cordon at sixty south. Something breaks the surface inside it.";
+    default:
+      return "Gaia is on every frequency. Three research ships request a pilot through Sentinel’s Gate. The first reply comes from beneath the ice.";
+  }
 }

@@ -5,15 +5,15 @@
   ],
   "maren": [
     "Maren",
-    "Ellis, you still awake down there? They owe us double for Christmas Eve."
+    "Ellis, have you eaten? The cook’s left enough for four."
   ],
   "ellis": [
     "Ellis",
-    "I put a card by your coffee. Read it before you sign off."
+    "Only two plates. The other two are packed to go. Who’s collecting them out here?"
   ],
   "shelf": [
     "Ellis",
-    "Maren, the Ross shelf just split. Why are we speeding up?"
+    "Maren, the shelf just split. Why are we speeding up?"
   ],
   "lock": [
     "Directorate–6",
@@ -21,17 +21,23 @@
   ],
   "seal": [
     "Directorate–6",
-    "Containment sealed. Halon in Engineering. Crew member down."
+    "Containment sealed. Fire suppression gas in Engineering. Crew member down."
   ],
   "rescue": [
     "Maren",
-    "Ellis? Can you hear me? Ring the bell. I'll get you air."
+    "Ellis? Ring the bell if you can hear me. I can cut the heat and get you air."
   ],
-  "breath": ["Ellis", "Can't get up. I can reach the bell."],
-  "air": ["Ellis", "Air's coming through. Need to steady the flow."],
+  "breath": [
+    "Ellis",
+    "Can’t get up. I can just reach the bell."
+  ],
+  "air": [
+    "Ellis",
+    "I can breathe. Give me a second."
+  ],
   "cable": [
     "Maren",
-    "The phone wire's torn. Spare cables in the passage by the stairs."
+    "There’s a spare line here. Green socket. I hope yours still works."
   ],
   "fault": [
     "Cabin OS",
@@ -39,80 +45,106 @@
   ],
   "siphon": [
     "Ellis",
-    "The lock came from Directorate Six at twenty-three thirty-eight. They knew the shelf would break."
+    "The Directorate sent the lock order at eleven thirty-eight. Before the ice broke."
   ],
   "pull": [
     "Maren",
-    "It's like opening a hatch. The air rushed through the break and we went with it. The chart calls the other side Atlas."
+    "That rush dragged us through. Get your eye to the mast scope. Tell me what you see."
   ],
   "sun": [
     "Ellis",
-    "That's our Moon behind us. But that second sun... Maren, it's white."
+    "Our moon’s behind us. That pale sun ahead… Maren, where are we?"
   ],
-  "gate": ["Directorate–6", "Sentinel's Gate. Transit unauthorized."],
+  "gate": [
+    "Directorate–6",
+    "Sentinel’s Gate. Transit unauthorized."
+  ],
   "jonas": [
     "Maren",
-    "That's Jonas's handwriting. He was on Survey Three. They told me he never got through."
+    "Jonas drew that channel. Survey Three made it through."
   ],
   "meet": [
     "Ellis",
-    "You're real. I thought I heard you behind that door while I was out."
+    "Your hands are freezing."
   ],
   "meet2": [
     "Maren",
-    "I was on the bridge the whole time. Come on. Take the wheel."
+    "Had to kill the heat. Listen. I got the end of their distress tape."
   ],
   "tape": [
     "Survey 03",
-    "We left the spotlight on... they're taller than men... they stood like statues until the beam hit them"
+    "We left the spotlight on. Taller than men. They stood like statues until the beam hit them."
   ],
-  "reaction": ["Ellis", "Sentinel penguins. Jonas was right. Cut the light!"],
+  "reaction": [
+    "Ellis",
+    "Sentinel penguins. One short flash, then dark."
+  ],
   "shock": [
     "Cabin OS",
-    "Aether twenty-one percent. Azoth rising. Ballast manifold rupture."
+    "Aether twenty-one percent. Azoth rising. Ballast pipe rupture."
   ],
   "rush": [
     "Maren",
-    "I'll stay up here. Get down to the tanks. Ellis? Why can I hear two of you?"
+    "Get down to the tanks. Ellis? Why can I hear two of you?"
   ],
   "lamp": [
     "Ellis",
-    "That voice just called me by my father's name. Use the lights above the tanks. I'll watch for them."
+    "Something’s on the line. Flash the lights over the tanks. I’ll trust those."
   ],
   "ground": [
     "Cabin OS",
-    "Grounded outside Breach zero four. Aether twelve percent. Exterior pressure equalized. Manual exit unlocked."
+    "Grounded beyond Sentinel’s Gate. Aether twelve percent. Exterior exits unlocked."
   ],
   "trees": [
     "Maren",
-    "Ellis, I can see trees past the ice. There's a whole coast out there."
+    "There are trees past the marsh. Something huge is moving in the trees."
   ],
   "cliffs": [
     "Ellis",
-    "What trees? I've got black cliffs. Something just passed under the hull."
+    "All I see is black rock. Something’s answering the sonar underneath us."
   ],
   "core": [
     "Ellis",
-    "That leaf was still green. How long ago did we take this sample?"
+    "That beetle was alive. It says the whole continent moves."
   ],
   "chartroom": [
     "Maren",
-    "Look at the corrections on this chart. Someone drew the Wall over a shipping lane."
+    "Four passages. On the public chart they’ve inked over every one."
   ],
-  "echo": [
+  "shelterA": [
     "Survey 03",
-    "Keep the lamp off out there. If it turns its head, get behind a rock. Walk. Don't run."
+    "Cinti at the waterline. Kill that light. If the tall one turns its head, stay low."
   ],
-  "roster": [
-    "Maren",
-    "This one's my signature. Even the smudge. I was eight when they sailed."
+  "shelterB": [
+    "Survey 03",
+    "The relay’s still working. Get both halves of the signal. Follow the red cable into the ice."
   ],
   "sundial": [
     "Ellis",
-    "Three clocks, all set for noon. Earth. Atlas. Akupara. Who built this place?"
+    "Two suns over Akupara. But only Earth has a moon."
   ],
-  "signal": [
+  "bleed": [
     "Survey 03",
-    "If anyone hears this, please send help. Two people will do."
+    "Men and Nevice. Those flowers are following us. Zurzura reports Blemmyae. No heads. Their eyes are in their chests."
+  ],
+  "jonasFinal": [
+    "Survey 03",
+    "We let the fleet think we were guarding a border. Every time we open it, Earth loses Aether. When it thins, their voices get through. Then their bodies. I sealed the far door myself. There were wet tracks on our side."
+  ],
+  "sealedReply": [
+    "Survey 03",
+    "Seal confirmed. Then who’s knocking on the inside?"
+  ],
+  "splitReply": [
+    "Survey 03",
+    "One ship heard you. Something is swimming ahead of it."
+  ],
+  "openReply": [
+    "Survey 03",
+    "Fleet, hold your line. The thing in the water is already north of you."
+  ],
+  "fleetReply": [
+    "Survey 03",
+    "Erebus, this is your pilot. Look down. I’m under your keel."
   ]
 }

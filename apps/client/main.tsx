@@ -322,12 +322,12 @@ function App() {
               　Reduce motion and flashing
             </label>
             <p>
-              Tab shows or hides the checklist. Drag to look. WASD to move. Hold
-              G to walk to the marked station. Drag or scroll over dials. Hold T
-              to speak after line repair. Voice passes through the room server
-              without recording. Enter opens text. On AWS, typed messages during
-              the final emergency and solo dialogue may go to Bedrock. Both
-              decks stay live.
+              Tab shows or hides the checklist. Drag to look. WASD to move.
+              Click or E to use. F for light, C to crouch. Hold T to speak after
+              line repair. Voice passes through the room server without
+              recording. Enter opens text. On AWS, typed messages during the
+              final emergency and solo dialogue may go to Bedrock. Both decks
+              stay live.
             </p>
             {g && <button onClick={exit}>Leave expedition</button>}
             <button className="primary" onClick={() => M("")}>

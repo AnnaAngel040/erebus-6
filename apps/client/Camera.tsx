@@ -25,6 +25,7 @@ export function partner(
     m.normalMap = surface.texture("denim_fabric", true);
     m.normalScale.set(0.52, 0.52);
     m.map = surface.texture("denim_fabric");
+    m.roughnessMap = surface.texture("denim_fabric", "rough");
     m.color.multiply(new T.Color(6.8, 2.8, 2.12));
     return m;
   };
@@ -277,6 +278,64 @@ export function partner(
         0.008,
       );
   }
+  // Hood binding and drawcords, a rolled waterproof, harness buckles and a clipped oxygen bottle.
+  for (const side of [-1, 1]) {
+    tube(head, parka, 0.019, [
+      [0, 0.213, -0.129],
+      [side * 0.12, 0.161, -0.142],
+      [side * 0.154, 0.045, -0.15],
+      [side * 0.126, -0.078, -0.172],
+      [side * 0.04, -0.123, -0.17],
+    ]);
+    tube(body, rubber, 0.004, [
+      [side * 0.088, 0.655, -0.197],
+      [side * 0.093, 0.534, -0.184],
+      [side * 0.073, 0.486, -0.185],
+    ]);
+    piece(body, silver, side * 0.073, 0.484, -0.185, 0.014, 0.028, 0.012);
+    tube(body, strap, 0.026, [
+      [side * 0.131, 0.478, 0.252],
+      [side * 0.171, 0.601, 0.098],
+      [side * 0.19, 0.596, -0.087],
+      [side * 0.142, 0.498, -0.153],
+    ]);
+    piece(body, tape, side * 0.12, 0.404, 0.317, 0.044, 0.02, 0.008);
+  }
+  const roll = mesh(
+    body,
+    new T.CylinderGeometry(0.071, 0.071, 0.426, 26),
+    shell,
+    0,
+    0.578,
+    0.208,
+  );
+  roll.rotation.z = Math.PI / 2;
+  for (let i = -1; i <= 1; i++)
+    mesh(
+      body,
+      new T.TorusGeometry(0.072, 0.008, 7, 28),
+      strap,
+      i * 0.141,
+      0.578,
+      0.208,
+    ).rotation.y = Math.PI / 2;
+  mesh(
+    body,
+    new T.CapsuleGeometry(0.05, 0.27, 8, 12),
+    silver,
+    -0.196,
+    0.307,
+    0.185,
+  );
+  for (const y of [0.18, 0.43])
+    mesh(
+      body,
+      new T.TorusGeometry(0.051, 0.01, 7, 20),
+      strap,
+      -0.196,
+      y,
+      0.185,
+    ).rotation.x = Math.PI / 2;
   const limbs = [-1, 1].map((a) => {
     const arm = new T.Group(),
       hand = new T.Group(),
@@ -387,7 +446,14 @@ export function partner(
     speed += ((dist > 0.056 ? 1 : 0) - speed) * Math.min(1, dt * 9);
     phase += Math.min(0.8, dist * blend * 5.2);
     last = t;
-    rig.position.lerp(new T.Vector3(x, floorAt(x, z) + 0.864, z), blend);
+    rig.position.lerp(
+      new T.Vector3(
+        x,
+        floorAt(x, z) + (g.suit[deck].crouch ? 0.591 : 0.864),
+        z,
+      ),
+      blend,
+    );
     rig.rotation.y +=
       Math.atan2(
         Math.sin(rotation - rig.rotation.y),
@@ -395,13 +461,15 @@ export function partner(
       ) * blend;
     body.position.y =
       0.006 * Math.sin(t * 0.0026) + 0.022 * speed * Math.abs(Math.cos(phase));
-    body.rotation.x = -0.06 - speed * 0.065;
+    body.rotation.x = (g.suit[deck].crouch ? -0.41 : -0.06) - speed * 0.065;
     head.rotation.y = Math.sin(t * 0.0011) * 0.112;
     light.emissiveIntensity = g.suit[deck].torch ? 4 : 0.16;
     for (const { a, leg, shin, arm, hand } of limbs) {
       const swing = Math.sin(phase) * a * speed * 0.44;
-      leg.rotation.x = swing + 0.04;
-      shin.rotation.x = -0.09 - Math.max(0, a * Math.cos(phase)) * speed * 0.6;
+      leg.rotation.x = swing + (g.suit[deck].crouch ? 0.89 : 0.04);
+      shin.rotation.x =
+        (g.suit[deck].crouch ? -1.71 : -0.09) -
+        Math.max(0, a * Math.cos(phase)) * speed * 0.6;
       arm.rotation.x =
         t - g.wave[deck] < 1600 && a === 1
           ? 2 + 0.23 * Math.sin(t * 0.012)

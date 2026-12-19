@@ -1,10 +1,4 @@
-import {
-  failed,
-  other,
-  pressure,
-  type Game,
-  type Deck,
-} from "../../packages/game";
+import { other, pressure, type Game, type Deck } from "../../packages/game";
 export function control(g: Game, d: Deck, t: number, id: string) {
   if (!id) return "";
   const b = d === "B",
@@ -14,24 +8,16 @@ export function control(g: Game, d: Deck, t: number, id: string) {
   if (id.startsWith("hatch"))
     return g.hatch[d]
       ? "Hatch open • walk down the ramp"
-      : g.balance === 3
+      : g.balance === 2
         ? "[Click] Open the weather deck hatch"
         : "Exit sealed • sub-zero transit";
   if (id === "check")
     return g.checked[d]
       ? "Sample logged"
       : "[Click] Run the midnight sample check";
-  if (id.startsWith("cord"))
-    return g.clear
-      ? g.cord[d]
-        ? "Cable collected"
-        : "[Click / E] Take a spare intercom cable"
-      : "Spare cable locker";
-  if (id === "note") return "[Click] Read Jonas’s course calculation";
+  if (id === "note") return "[E] Read Jonas’s sky notes";
   if (!g.wake) return "Night watch • systems normal";
   if (id === "knock") return "[Space] Ring the emergency bell";
-  if (id === "trim")
-    return g.clear ? "Air safe" : "[Drag / scroll] Airflow • hold in green";
   if (id === "duct") return "[Click] Select vent • match the bell count";
   if (id === "transfer")
     return g.fan
@@ -40,20 +26,20 @@ export function control(g: Game, d: Deck, t: number, id: string) {
         ? "[Click] Route power to fan"
         : "[Click] Cut cabin heat and lights";
   if (id.startsWith("jack"))
-    return !g.cord[d]
-      ? "Jack " + n + " • cable locker in midship"
-      : failed(g, d) === n
-        ? "Broken jack " + n
-        : "[Click] Green jack " + n + " • partner " + (g.jack[other(d)] || "–");
+    return !g.clear
+      ? "Intercom offline"
+      : g.comms
+        ? "Intercom restored"
+        : n === g.good
+          ? "[E] Connect the spare intercom line"
+          : "Line damaged";
   if (id === "scope") return "[Click / R] Raise the mast scope";
-  if (id === "helm") return "[Drag / scroll] Set the course using Jonas’s note";
-  if (id === "lock") return "[Click] Lock course • reveal the map";
   if (
     ["radio", "light", "match", "mismatch"].includes(id) ||
     id.startsWith("tank")
   ) {
     if (!g.sealed) return "Ballast control • no local alarm";
-    if (g.balance === 3) return "Tanks stable • both exits unlocked";
+    if (g.balance === 2) return "Tanks stable • both exits unlocked";
     if (id === "radio")
       return "[Click] Call Ellis • tank " + (pressure(g).tank + 1);
     if (id === "light") return "[Click] Flash the independent tank lamp";
@@ -63,8 +49,8 @@ export function control(g: Game, d: Deck, t: number, id: string) {
       ? "[Click] Match • call and lamp agree"
       : "[Click] Mismatch • call and lamp differ";
   }
-  if (!g.met || g.leg === 2) return "Crossing controls offline";
-  if (g.leg === 1 && t - g.legAt < 9000) return "Survey 03 • tape playing";
+  if (!g.met || g.leg === 1) return "Crossing controls offline";
+  if (g.met && !g.leg && t - g.met < 18000) return "Survey 03 • tape playing";
   if (id.startsWith("lane"))
     return (
       "[Click] Steer " +

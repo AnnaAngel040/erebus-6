@@ -1,31 +1,28 @@
 # Beyond the Ice Wall • R/V Erebus–6
 
-A desktop co-op horror game. Maren and Ellis are research contractors on Christmas Eve watch. The vessel has a wheelhouse, two stair runs, midship passage, machinery bay, a chart archive, a wet lab, two weather decks, and routes onto the ice. Both players move in the same coordinate system. A second player can join from a different network via a public deployment or temporary tunnel.
+A browser co-op horror game for two players on Christmas Eve watch. Maren and Ellis have the whole ship to explore until both finish the midnight sample. Two people signed on. Someone has packed four dinners.
 
 ## Boarding
 
-Host an expedition and copy the invite for Ellis, or choose Solo before the second seat is occupied. Both crew ready up. Maren begins the watch. The Christmas watch lasts as long as you need. Both sample checks start the incident after the opening dialogue. The blackout places the crew at their emergency stations. From there every deck change is on foot.
+Host an expedition and copy the invitation. Ellis opens it on the same server and joins Deck B. Both crew members ready up, then Maren begins the watch. For a solo run choose Ellis before a guest occupies the second seat.
 
-WASD moves, Shift runs, drag looks around, right-click faces the current destination, and holding G follows the route on foot. Release G to stop. Click or aim and press E for a control. Drag or scroll on dials. Tab folds the checklist. Escape opens settings. The game clock continues. Refresh the same tab to reclaim a seat.
+| Control | Action |
+| --- | --- |
+| WASD and left drag | Move and look around |
+| Click or E | Use a nearby control or examine a file |
+| Tab and J | Fold the clipboard or read the shared journal |
+| R and Space at the mast scope | Raise the scope as Ellis and mark a centered target |
+| F, C and left Shift | Toggle the lamp, hold to crouch or hold to sprint |
+| Space | Ring the bell during rescue, wave after meeting or sound the horn across the other shore |
+| Hold T or press Enter | Voice or typed radio after repair |
+| F9 | Toggle active collision boxes. Red indicates doors, amber indicates cover and cyan indicates other solids |
+| Esc | Menu |
 
 ## Voice and radio
 
-Hold T to speak after repairing the intercom. Press Enter to type. Use headphones. Browser microphone access requires HTTPS or localhost. Audio passes through the room server in short packets without recording or end-to-end encryption. Only the last five typed messages are retained in the game state. Invitations, message content and test voice should be treated as private only to the extent you trust the server and guest. Never put secrets in chat.
+Use headphones and allow microphone access on HTTPS or localhost. The room server relays short audio packets after intercom repair. It does not record them. Only the last five text entries persist in room state. Invitations give access to a seat. Share them with your intended partner only.
 
-The Lambda deployment sends Maren’s typed and quick-call dialogue to Bedrock during the pressure emergency. In solo, Bedrock can also answer earlier typed dialogue as Ellis. Live microphone audio never goes to the model. The local server uses authored speech, deterministic interference and a scripted crew partner. The game is playable offline on localhost without AWS.
-
-<details><summary>Playtest guide • spoilers</summary>
-
-1. Read the card and press SAMPLE on the power cabinet or engine panel. After the hull shudder, Ellis rings the bell with Space. Maren matches the count on the vent control and clicks the fan switch twice to cut cabin power and start extraction. Keep both airflow needles green, readjusting at halfway.
-2. Each player goes to the locker on their side of the closed midship door and collects a cable. Return to your original panel. Use a jack number that works for both.
-3. Ellis uses R at the observation shaft. Drag or use arrows and press Space on each target. Tell Maren both numbers. Maren uses the chart table note, subtracts 180 from the Moon, adds the Sun and divides by two. Set the dial and lock. Both players release the containment door on the map and meet in midship.
-4. Go to the bridge. Ellis cuts engines and flashes the spotlight once. After the engine heat fades Maren scans and sends the Sentinel position. Ellis chooses the remaining lane. There is no crossing timer. Flashing the light twice in quick succession attracts a strike.
-5. Maren stays at hull pressure. Ellis goes down both flights and around the engine to the tank wall. When the door slams shut Maren calls and lights the independent lamp. Ellis compares the call with the lamp, selects Match or Mismatch and opens the indicated red valve within the 90-second safety window. Repeat for three tanks.
-6. Return to the two green midship hatches and click each door. Walk across the deck and down each ramp. Listen for the split transmission as you leave the ship. Use J for the shared case files and diary. F operates your lamp.
-7. Each crew member needs a recording from their first amber shelter. Approach the front of the shelter and examine the clipboard. Amber stations restore warmth. Stay quiet in the open, turn off the lamp and use rocks for cover. Press Space to sound a distant horn for the other player. If caught or frozen, you return to shelter with the files intact.
-8. Investigate the second post and follow the red line across the shelf and into the Wall for additional evidence. Get back to the mast, examine the radio and decide who should hear your tape. Each choice is personal. One surviving copy is enough to transmit. Collect all nine files in co-op to hear the complete account. Both select Replay to start again. The emergency procedures and cartography are fictional.
-
-</details>
+On AWS, Lambda can send typed dialogue and preset tank calls to Bedrock for the Azoth effect. Solo Ellis can also reply to typed dialogue. Live microphone samples stay out of the model. The local server uses deterministic interference and scripted solo actions. The [field guide](AUDIT.md) contains full spoilers.
 
 ## Run and share
 
@@ -35,9 +32,7 @@ For different networks, install [cloudflared](https://developers.cloudflare.com/
 
 ## Tests
 
-- `npm test` checks seat ownership, airflow interlocks, seat recovery, voice routing, course calculations, ice crossings and pressure failures.
-- `node tests/play.mjs` runs two Chrome contexts with simulated microphones against the running server. Pass an HTTPS base URL as the first argument to test a public deployment. Chrome must be installed. Screenshots go to test-results.
-- `npm run synth` builds the client and produces the AWS CloudFormation template in cdk.out.
+See the [verification steps](AUDIT.md#how-to-test-the-build). The audit includes story spoilers. Run `npm run synth` for the client build and AWS template.
 
 ## AWS deployment
 

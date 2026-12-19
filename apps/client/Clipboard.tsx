@@ -3,7 +3,6 @@ import {
   type Game,
   type Deck,
   other,
-  stable,
   pad,
   star,
   route,
@@ -17,329 +16,254 @@ type Sheet = { key: string; title: string; items: Item[]; reading: string };
 
 export function sheet(g: Game, d: Deck, t: number): Sheet {
   const b = d === "B",
+    f = g.suit[d],
     p = other(d);
-  if (g.outside[d]) {
-    const f = g.suit[d];
-    return {
-      key: "shore",
-      title: b ? "LEVIATHAN’S GATE" : "THOTH   /   THE MOVING COAST",
-      items: [
-        [
-          "Read the tape at the first amber shelter",
-          g.records[b ? 5 : 4],
-          "Tape copied",
-        ],
-        [
-          "Read the weather log if you can",
-          g.records[b ? 7 : 6],
-          "Log recovered",
-        ],
-        [
-          "Follow the red cable into the Wall if you dare",
-          g.records[8],
-          "Roster copied",
-        ],
-        ["Reach the radio mast and choose", f.vote, "Radio set"],
-      ],
-      reading: f.vote
-        ? "Waiting for the other transmission"
-        : "Warm up at lamps • Walk in the dark",
-    };
-  }
   if (!g.wake)
     return {
       key: "watch",
-      title: "24 DEC  /  MIDNIGHT SHIFT",
+      title: "24 DEC   /   ROSS SHELF",
       items: [
-        [
-          b ? "Take the Engineering watch" : "Take the bridge watch",
-          true,
-          "On watch",
-        ],
         ["Read the card on the sample panel", g.card[d], "Card read"],
         [
           b
-            ? "Optional • Read the roll behind the diesel"
-            : "Optional • Check the galley slip by the tree",
+            ? "Optional • Dossier behind the diesel"
+            : "Optional • Jonas’s locker in the mess",
           g.records[b ? 3 : 2],
-          "Watch notes",
+          "File saved",
         ],
-        ["Run sample when ready to leave", g.checked[d], "Sample logged"],
+        ["Log a sample when ready", g.checked[d], "Sample logged"],
       ],
       reading:
         g.checked[d] && !g.checked[p]
           ? "Waiting for the other sample"
-          : "R/V EREBUS–6    •    ROSS ICE SHELF",
+          : "Off watch until both samples arrive",
     };
-  if (!g.reveal || t < g.reveal) {
+  if (!g.comms) {
     const rings = g.knock
-      ? Math.max(0, Math.min(g.trunk, 1 + Math.floor((t - g.knock) / 490)))
+      ? Math.min(g.trunk, 1 + Math.floor((t - g.knock) / 490))
       : 0;
-    const air = g.fan && !g.clear;
     return {
       key: "air",
-      title: "01  /  RESTORE ENGINEERING AIR",
-      items: [
-        b
-          ? [
-              "Ring the bell for Vent " + g.trunk + " [Space]",
+      title: "01   /   GET ELLIS AIR",
+      items: b
+        ? [
+            [
+              "Ring vent " + g.trunk + " on the bell · Space",
               g.knock,
-              "Bell sent",
-            ]
-          : [
-              "Count bell rings and match the vent #",
+              "Signal sent",
+            ],
+            ["Wait for Maren to start the fan", g.clear, "Air clear"],
+            ["Connect the green intercom socket", g.jack.B, "Line connected"],
+          ]
+        : [
+            [
+              "Match the vent to the bell count",
               g.knock && g.duct === g.trunk,
               "Vent matched",
             ],
-        b
-          ? ["Wait for the bridge to start the fan", g.fan, "Fan running"]
-          : [
-              "Cut cabin lights & heat to free power",
+            [
+              "Use FAN to cut the heat and Christmas lights",
               g.power,
-              "Cabin power off",
+              "Power free",
             ],
-        [
-          b
-            ? "Hold airflow in green with your partner"
-            : "Start exhaust fan & hold airflow in green",
-          g.clear,
-          "Air restored",
-        ],
-        ["Repair intercom · match green jack #", g.comms, "Intercom restored"],
-      ],
-      reading: g.comms
-        ? "LINE OPEN   ·   HOLD T TO TALK"
+            ["Press FAN again to clear Engineering", g.clear, "Air clear"],
+            ["Connect the green intercom socket", g.jack.A, "Line connected"],
+          ],
+      reading: g.jack[d]
+        ? "Waiting for the other line"
         : g.clear
-          ? !g.cord[d]
-            ? "Cable locker   /   Midship stairs"
-            : "Your jack " +
-              (g.jack[d] || "–") +
-              "  ·  Partner " +
-              (g.jack[p] || "–") +
-              "  ·  Return to desk"
-          : air
-            ? "Clean air " +
-              Math.floor(g.purge) +
-              "%  ·  You " +
-              (stable(g, d) ? "✓" : "–") +
-              "   Partner " +
-              (stable(g, p) ? "✓" : "–")
+          ? "Spare lead • on your panel"
+          : g.fan
+            ? "Extracting gas…"
             : b
-              ? t - g.reply < 3000
-                ? "Bridge requests another ring  ·  Space"
-                : "Bell  /  " + g.trunk + " rings   ·   Space to repeat"
-              : g.power
-                ? "CABIN OFF  /  FAN POWER READY"
-                : "Bell " +
-                  ("● ".repeat(rings) || "–") +
-                  "  Vent " +
-                  (g.duct || "–") +
-                  "  ·  Space asks again",
+              ? "Vent " + g.trunk + "   /   Space to repeat"
+              : "Bell " +
+                ("● ".repeat(Math.max(0, rings)) || "–") +
+                "   Vent " +
+                (g.duct || "–"),
     };
   }
   if (!g.shared)
     return {
-      key: "course",
-      title: "02  /  FIND OUR POSITION",
-      items: b
-        ? [
-            ["Use the mast scope to mark the Moon", g.moon, "Moon marked"],
-            ["Mark the Sun through the scope", g.sun, "Sun marked"],
-            [
-              "Give both numbers to A to lock the course",
-              g.fix,
-              "Course locked",
-            ],
-          ]
-        : [
-            [
-              "Ask B for the Moon and Sun readings",
-              g.moon && g.sun,
-              "Readings ready",
-            ],
-            [
-              "Use the pencil note to set the course",
-              g.moon && g.sun && g.course === g.axis,
-              "Course set",
-            ],
-            ["Lock the course to reveal the map", g.fix, "Course locked"],
-          ],
+      key: "sky",
+      title: "02   /   TWO SKIES",
+      items: [
+        [
+          b
+            ? "Use mast scope by air panel · R"
+            : "Listen for Ellis at the mast scope",
+          g.moon || g.sun,
+          "Scope active",
+        ],
+        [
+          b
+            ? "Centre the moon · Space to mark"
+            : "Confirm moon on chart repeater",
+          g.moon,
+          "Moon marked",
+        ],
+        [
+          b ? "Find and mark the pale sun" : "Watch for a second sun",
+          g.sun,
+          "Sun marked",
+        ],
+        ["Open the hidden passage on the chart", g.board[d], "Chart accepted"],
+      ],
       reading: b
-        ? "Moon " +
-          (g.moon ? pad(star(g, false)) : "–") +
-          "   /   Sun " +
-          (g.sun ? pad(star(g, true)) : "–")
-        : "Compass broken  ·  Course " + pad(g.course),
+        ? "Drag scope to turn • Space to mark"
+        : "Ellis is taking readings • Explore freely",
     };
   if (!g.met)
     return {
       key: "meet",
-      title: "03  /  CONTAINMENT OPEN",
+      title: "MIDSHIP   /   DOOR OPEN",
       items: [
         [
-          "Leave your station",
-          b ? g.pose.B[1] < 21 : g.pose.A[1] > 4,
-          "On stairs",
-        ],
-        [
-          "Take the stairs to midship",
+          "Follow the green stairs to midship",
           g.pose[d][1] >= 8 && g.pose[d][1] <= 16,
-          "Midship",
+          "At landing",
         ],
         [
-          "Meet " + (b ? "Maren" : "Ellis") + " at the steel door",
+          "Meet " + (b ? "Maren" : "Ellis") + " at containment",
           g.met,
-          "Reunited",
+          "Together",
         ],
       ],
-      reading: "BOTH CREW • MIDSHIP",
+      reading: "Archive and sample lab open",
     };
-  const cleared = g.leg > 0 && t - g.legAt < 2000;
-  if (g.leg < 2 || cleared) {
-    const n = g.leg + Number(!cleared);
-    const r = route(g);
+  if (!g.leg) {
+    const r = route(g),
+      tape = t - g.met < 18000;
     return {
-      key: "ice" + n,
-      title: "03  /  CROSS THE ICE   " + n + " OF 2",
-      items: b
-        ? [
-            [
-              "Cut engines at the right station",
-              cleared || g.drift,
-              "Engines off",
-            ],
-            [
-              "Flash the spotlight once to find the rock",
-              cleared || g.beam,
-              "Rock spotted",
-            ],
-            [
-              "Check A’s warning and steer through the open path",
-              cleared,
-              "Passage clear",
-            ],
-          ]
-        : [
-            [
-              "Wait for B to cut the engines",
-              cleared || g.drift,
-              "Engines off",
-            ],
-            [
-              "Scan for the creature at the left station",
-              cleared || g.scan,
-              "Creature found",
-            ],
-            [
-              "Send its location to B and cross safely",
-              cleared,
-              "Passage clear",
-            ],
-          ],
-      reading:
-        g.leg === 1 && !cleared && t - g.legAt < 9000
-          ? "SURVEY 03  /  TAPE PLAYING"
-          : cleared
-            ? "SHIP CLEAR   /   " + n + " OF 2"
-            : t - g.crash < 3000
-              ? "Impact  ·  Engines restarted"
-              : b
-                ? "Rock " +
-                  (g.beam ? directions[r.rock] : "–") +
-                  "  /  Creature " +
-                  (g.report ? directions[r.bird] : "–")
-                : g.scan
-                  ? "Creature " +
-                    directions[r.bird] +
-                    (g.report ? "  ·  SENT" : "  ·  NOT SENT")
-                  : g.drift
-                    ? t - g.drift > 1200
-                      ? "Scanner ready"
-                      : "Cooling scanner…"
-                    : "Scanner blocked by engine heat",
+      key: "gate",
+      title: "03   /   SENTINEL’S GATE",
+      items: [
+        ["Listen to Survey 03 on the way to the bridge", !tape, "Log complete"],
+        [
+          b ? "Cut engines at the right helm" : "Wait for the engines to stop",
+          g.drift,
+          "Engines off",
+        ],
+        [
+          b ? "Flash once to see the rocks" : "Scan for the bird on left radar",
+          b ? g.beam : g.scan,
+          "Contact",
+        ],
+        [
+          b ? "Steer clear of bird and rock" : "Send the bird’s position",
+          b ? g.leg : g.report,
+          "Reported",
+        ],
+      ],
+      reading: tape
+        ? "SURVEY 03   /   PLAYING"
+        : t - g.crash < 3000
+          ? "Impact • Restart crossing"
+          : b
+            ? "Rock " +
+              (g.beam ? directions[r.rock] : "–") +
+              " / Bird " +
+              (g.report ? directions[r.bird] : "–")
+            : g.scan
+              ? "Bird " + directions[r.bird]
+              : g.drift
+                ? "Radar cooling • Scan after a moment"
+                : "Listen for the engine cut",
     };
   }
   if (!g.sealed)
     return {
       key: "shock",
-      title: "04  /  AETHER 21% — AZOTH RISING",
+      title: "04   /   AETHER 21%",
       items: [
-        ["Check the pressure alarm", true, "Shockwave"],
-        ["Maren • Stay on the bridge", g.pose.A[1] < 4, "On bridge"],
-        ["Ellis • Go downstairs to the tanks", g.sealed, "Sealed"],
+        ["Maren • Stay on the bridge", g.pose.A[1] < 4, "Bridge"],
+        [
+          "Ellis • Downstairs, behind the diesel",
+          g.pose.B[1] >= 20,
+          "Engineering",
+        ],
       ],
-      reading: "BALLAST PIPE RUPTURE",
+      reading: "Pressure leak • Azoth rising",
     };
-  if (g.balance === 3 && t - g.balanceAt > 2000)
+  if (g.balance < 2) {
+    const { tank, call } = pressure(g);
+    return {
+      key: "pressure" + g.balance,
+      title: "04   /   PRESSURE   " + (g.balance + 1) + " OF 2",
+      items: [
+        [
+          b ? "Listen to Maren’s call" : "Call Ellis on the pressure panel",
+          g.radio,
+          "Call sent",
+        ],
+        [
+          b ? "Check the hardwired lamp" : "Flash the wired lamp",
+          g.light,
+          "Lamp on",
+        ],
+        [
+          b ? "Compare • Match or Mismatch" : "Let Ellis compare call and lamp",
+          g.verified,
+          "Checked",
+        ],
+        [
+          b ? "Open valve under the light" : "Wait for the lit tank to drain",
+          false,
+          "Safe",
+        ],
+      ],
+      reading:
+        g.fault && !g.radio
+          ? g.fault
+          : b
+            ? "Call " +
+              (g.radio ? call + 1 : "–") +
+              " / Lamp " +
+              (g.light ? tank + 1 : "–")
+            : "High pressure • Tank " + (tank + 1),
+    };
+  }
+  if (!g.outside[d])
     return {
       key: "exit",
-      title: "GROUNDED  /  OUTSIDE BREACH 04",
+      title: "GROUNDED   /   AETHER 12%",
       items: [
         [
-          "Return to the midship airlock",
-          g.hatch[d] || (g.pose[d][1] >= 8 && g.pose[d][1] <= 16),
-          "Landing",
+          "Return to your midship airlock",
+          g.pose[d][1] >= 8 && g.pose[d][1] <= 16,
+          "On landing",
         ],
-        ["Open main deck exit", g.hatch[d], "Hatch open"],
-        [
-          "Descend the " + (b ? "stern" : "bow") + " gangway",
-          g.outside[d],
-          "Outside",
-        ],
+        ["Open the green exit", g.hatch[d], "Door open"],
+        ["Descend the gangway", g.outside[d], "Outside"],
       ],
-      reading: "AETHER 12%   /   PRESSURE EQUALIZED",
+      reading: "Exterior pressure equalized",
     };
-  const done = g.balance === 3 || (g.balance > 0 && t - g.balanceAt < 2000);
-  const n = g.balance + Number(!done);
-  const { tank, call } = pressure(g);
   return {
-    key: "hull" + n,
-    title: "04  /  BALANCE THE SHIP   " + n + " OF 3",
+    key: "shore",
+    title: b ? "LEVIATHAN’S GATE" : "THOTH   /   SENTINEL MARSH",
     items: [
+      ["Read the first amber shelter log", g.records[b ? 5 : 4], "Half signal"],
       [
-        b
-          ? "Receive A’s tank number on the intercom"
-          : "Send the high pressure tank number to B",
-        done || g.radio,
-        b ? "Call received" : "Call sent",
+        "Optional • Investigate the weather post",
+        g.records[b ? 7 : 6],
+        "Log saved",
       ],
       [
-        b
-          ? "Look for A’s wired light"
-          : "Flash the wired light to confirm the tank",
-        done || g.light,
-        "Light on",
+        "Follow red cable into the Wall • Copy Gaia",
+        g.records[8],
+        "Gaia copied",
       ],
-      [
-        b
-          ? "Compare call & light · Match or Mismatch"
-          : "Have B check if the call was altered",
-        done || g.verified,
-        "Signal verified",
-      ],
-      [
-        b
-          ? "Drain the tank under the lit lamp"
-          : "Keep watch while B drains the lit tank",
-        done,
-        g.balance === 3 ? "Hull stable" : "Tank safe",
-      ],
+      ["Decide at the ridge transmitter", f.vote, "Signal set"],
     ],
-    reading: done
-      ? n === 3
-        ? "HULL STABLE   /   WATCH COMPLETE"
-        : "PRESSURE SAFE"
-      : g.fault && !g.radio
-        ? g.fault
-        : b
-          ? "Call " +
-            (g.radio ? call + 1 : "–") +
-            "  /  Light " +
-            (g.light ? tank + 1 : "–")
-          : "High pressure  /  Tank " + (tank + 1),
+    reading: f.vote
+      ? "Waiting for partner"
+      : g.records[8]
+        ? "Return to the mast with the red light"
+        : g.records[b ? 5 : 4] && !g.records[b ? 4 : 5]
+          ? "Partner needs the other signal"
+          : "Stoves restore heat • Stay low",
   };
 }
-
 export function Clipboard({
   g,
   d,
@@ -416,7 +340,9 @@ export function Clipboard({
           {open
             ? watch
               ? "CHRISTMAS EVE WATCH"
-              : "EMERGENCY PROCEDURE"
+              : form.key === "shore"
+                ? "FIELD NOTES"
+                : "EMERGENCY PROCEDURE"
             : "CHECKLIST"}
           <kbd>Tab</kbd>
         </button>

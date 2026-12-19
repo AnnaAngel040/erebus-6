@@ -92,7 +92,7 @@ export async function handler(event: Event) {
       typed = a.op === "say" && last?.time === t;
     if (
       deck === "A" &&
-      (quick || (typed && (g.solo || (g.leg === 2 && g.balance < 3))))
+      (quick || (typed && (g.solo || (g.leg === 1 && g.balance < 2))))
     ) {
       const sig = [g.start, g.leg, g.balance, g.calls].join("-");
       if (!cached) {
@@ -107,7 +107,7 @@ export async function handler(event: Event) {
       const line = sig === signature ? await cached : "";
       if (line) {
         if (quick) g.callText = line;
-        else if (g.solo && g.leg < 2)
+        else if (g.solo && !g.leg)
           g.chat = [
             ...g.chat.slice(-4),
             { deck: "B", text: line, time: t + 1 },

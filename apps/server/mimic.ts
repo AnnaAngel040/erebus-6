@@ -29,10 +29,10 @@ export async function transmission(
     p = pressure(g);
   const original = quick ? "Drain tank " + (p.tank + 1) + "." : a.message || "";
   const fallback =
-    g.solo && g.leg < 2 ? "" : quick ? g.callText : (last?.heard ?? original);
+    g.solo && !g.leg ? "" : quick ? g.callText : (last?.heard ?? original);
   const corrupt = original !== fallback;
   const expected = quick ? p.call + 1 : ((p.tank + 1) % 3) + 1;
-  const solo = g.solo && a.op === "say" && g.leg < 2;
+  const solo = g.solo && a.op === "say" && !g.leg;
   const prompt = solo
     ? "You are Ellis, an engineer aboard Erebus 6. Answer Maren in one terse in-character sentence, no numbers, never invent readings. Your current duty is " +
       (g.shared ? "steering" : "using the scope") +

@@ -6,16 +6,16 @@ import {
   distort,
   act,
   advance,
-  target,
   type Op,
 } from "../packages/game";
 import { bot } from "../apps/server/solo";
+import { worlds } from "../packages/collision";
 import { guide, walk } from "../packages/ship";
 import { transmission } from "../apps/server/mimic";
 
 test("Bounded Bedrock response, safety fallback and alternating typed interference", async () => {
   const g = initial("MRT8KX");
-  g.leg = 2;
+  g.leg = 1;
   g.trunk = 2;
   const call = pressure(g).call + 1;
   g.callText = "Drain tank " + call + ".";
@@ -41,13 +41,20 @@ test("Bounded Bedrock response, safety fallback and alternating typed interferen
 });
 test("physical doors block transit until released", () => {
   const g = initial("MRT8KX");
-  assert.equal(walk(g, "A", 0, 14), false);
-  assert.equal(walk(g, "A", 2, 10), false);
-  g.shared = 2;
-  assert.ok(walk(g, "A", 0, 14));
-  g.sealed = 3;
-  assert.equal(walk(g, "B", 0, 10), false);
-  assert.equal(walk(g, "B", 2, 24), false);
+  for (const d of ["A", "B"] as const) {
+    g.wake = g.shared = g.sealed = g.clear = 0;
+    assert.ok(walk(g, d, 0, 13));
+    g.wake = 1;
+    assert.ok(!walk(g, d, 0, 4) && !walk(g, d, 0, 20));
+    g.clear = 2;
+    assert.ok(walk(g, d, 0, 4) && walk(g, d, 0, 20));
+    assert.ok(!walk(g, d, 0, 13));
+    g.shared = 3;
+    for (let z = 0; z < 22; z += 0.1) assert.ok(walk(g, d, 0, z));
+    g.sealed = 4;
+    assert.ok(!walk(g, d, 0, 13));
+    assert.ok(!walk(g, d, 2, 24));
+  }
 });
 for (const step of [200, 300, 850])
   test(
@@ -66,38 +73,53 @@ for (const step of [200, 300, 850])
         const a = guide(g, "A");
         if (a.step > 0.02) {
           const [x, z] = g.pose.A,
-            v = Math.min(0.57, a.step);
-          const xx = x - Math.sin(a.yaw) * v,
-            zz = z - Math.cos(a.yaw) * v;
-          const nx = walk(g, "A", xx, z) ? xx : x;
-          act(
-            g,
-            "A",
-            { op: "pose", pose: [nx, walk(g, "A", nx, zz) ? zz : z, a.yaw] },
-            t,
-          );
+            v = Math.min(step * 0.00205, a.step);
+          for (let rem = v; rem > 0.001; rem -= 0.15) {
+            const [u, w] = g.pose.A,
+              distance = Math.min(0.15, rem);
+            const [i, j] = worlds.A.move(
+              g,
+              u,
+              w,
+              -Math.sin(a.yaw) * distance,
+              -Math.cos(a.yaw) * distance,
+            );
+            act(g, "A", { op: "pose", pose: [i, j, a.yaw] }, t);
+          }
           continue;
         }
         if (!g.fan && g.knock) {
           send("duct", g.trunk);
           send("transfer");
-        } else if (!g.clear) send("trim", target(g, "A"));
-        else if (!g.cord.A) send("cord");
-        else if (!g.comms) send("jack", g.good);
-        else if (!g.fix) {
-          send("course", g.axis);
-          send("lock");
-        } else if (!g.shared) send("board");
-        else if (g.leg < 2) {
+        } else if (!g.comms) send("jack", g.good);
+        else if (!g.fix) continue;
+        else if (!g.shared) send("board");
+        else if (!g.leg) {
           send("scan");
           send("report");
-        } else if (g.balance < 3) {
+        } else if (g.balance < 2) {
           send("radio");
           send("light");
         } else if (!g.hatch.A) send("hatch");
         else if (!g.records[4]) send("inspect", 4);
+        else if (!g.records[8]) send("inspect", 8);
         else send("verdict", 1);
       }
-      assert.ok(g.end, JSON.stringify(g));
+      assert.ok(
+        g.records[7],
+        JSON.stringify([g.pose.B, guide(g, "B"), g.suit.B.cause]),
+      );
+      assert.ok(
+        g.end,
+        JSON.stringify([
+          g.pose,
+          guide(g, "A"),
+          guide(g, "B"),
+          g.records,
+          g.balance,
+          g.leg,
+          g.suit.A.cause,
+        ]),
+      );
     },
   );

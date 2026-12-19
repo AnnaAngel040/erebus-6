@@ -18,6 +18,8 @@ export function Film() {
       depthBuffer: { value: target.depthTexture },
       pixel: { value: new T.Vector2() },
       proj: { value: new T.Matrix4() },
+      frost: { value: 0 },
+      fringe: { value: 0 },
       air: { value: 0 },
       dark: { value: 0 },
     };
@@ -29,7 +31,7 @@ export function Film() {
  void main(){tc=uv;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader: `uniform sampler2D picture,depthBuffer;
  uniform vec2 pixel;
- uniform float air,dark;
+ uniform float air,dark,frost,fringe;
  uniform mat4 proj;
  varying vec2 tc;
  vec3 viewPoint(vec2 p){
@@ -45,6 +47,9 @@ export function Film() {
   float radius=clamp(.103/-p.z,.001,.068);
   vec2 dir=vec2(cos(hash*6.28),sin(hash*6.28));
   vec3 c=texture2D(picture,tc).rgb;
+  vec2 v=tc*2.-1.;float edge=dot(v,v);
+  vec2 shift=v*edge*fringe*.0023;
+  c.r=texture2D(picture,tc+shift).r;c.b=texture2D(picture,tc-shift).b;
   vec3 halo=vec3(0.);
   for(int i=0;i<12;i++){
     float t=(float(i)+1.)/12.;
@@ -62,6 +67,10 @@ export function Film() {
   c*=1.-.23*dark;
   c=pow(max(c,vec3(0.)),vec3(1.07,1.05,1.03));
   c+=vec3(.0015,.003,.005);
+  c*=1.-.23*min(1.,edge);
+  float vein=abs(sin(49.*v.x+11.*sin(7.*v.y))+sin(38.*v.y+8.*sin(6.*v.x)));
+  float ice=smoothstep(1.42-.97*frost,1.79-.84*frost,max(abs(v.x),abs(v.y))+.23*hash+.11*vein);
+  c=mix(c,vec3(.48,.77,1.)*(.46+.38*hash+.16*vein),frost*ice*.85);
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -108,6 +117,11 @@ export function Film() {
     target.setSize(size.x, size.y);
     uniforms.pixel.value.set(1 / size.x, 1 / size.y);
     uniforms.proj.value.copy(camera.projectionMatrixInverse);
+    uniforms.frost.value = g ? Math.max(0, 1 - g.suit[deck].heat / 65) : 0;
+    uniforms.fringe.value =
+      g && !localStorage.reduced?.includes("true")
+        ? Math.max(g.leg ? 0.31 : 0, g.suit[deck].attention)
+        : 0;
     uniforms.air.value = g?.outside[deck] ? 1 : 0;
     uniforms.dark.value =
       g?.wake && (!g?.outside[deck] || deck === "B") ? 1 : 0;

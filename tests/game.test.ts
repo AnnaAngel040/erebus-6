@@ -75,28 +75,10 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
       assert.equal(g.fan, 0);
       op("a", "transfer");
       assert.equal(g.fan, t);
-      op("b", "trim", 40);
-      assert.equal(g.trim.B, 0);
-      t += 3200;
-      op("a", "trim", 65);
-      op("b", "trim", 40);
-      t += 7200;
-      op("b", "tick");
-      assert.equal(g.purge, 50);
-      t += 7900;
-      op("a", "tick");
-      assert.equal(g.purge, 50);
-      op("a", "trim", 40);
-      op("b", "trim", 65);
-      t += 7200;
+      t += 3100;
       op("a", "tick");
       assert.equal(g.clear, t);
       assert.equal(voicePeer(r, "b"), "");
-      for (const id of ["a", "b"]) {
-        go(id);
-        op(id, "cord");
-        go(id);
-      }
       op("a", "jack", failed(g, "B"));
       op("b", "jack", failed(g, "B"));
       assert.equal(g.comms, 0);
@@ -116,29 +98,24 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
       op("a", "mark", star(g, true));
       assert.equal(g.sun, 0);
       op("c", "mark", star(g, false));
-      op("a", "lock");
       assert.equal(g.fix, 0);
       op("c", "mark", star(g, true));
-      op("a", "course", g.axis + 1);
-      op("a", "lock");
-      assert.equal(g.fix, 0);
-      op("a", "course", g.axis);
-      op("a", "lock");
       assert.equal(g.fix, t);
-      t += 3000;
+      t += 4600;
       op("a", "board");
       op("c", "board");
       assert.equal(g.shared, t);
       go("a");
       go("c");
       assert.ok(g.met);
+      t += 18050;
       go("a");
       op("c", "drift");
       op("c", "beam");
       op("c", "beam");
       assert.equal(g.crash, t);
       t += 3000;
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < 1; i++) {
         op("c", "drift");
         t += 1400;
         op("a", "scan");
@@ -159,7 +136,7 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
       t += pressureLimit;
       op("c", "tick");
       assert.equal(g.light, 0);
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 2; i++) {
         let { changed, tank, call } = pressure(g);
         assert.equal(tank !== call, changed);
         op("a", "radio");
@@ -186,6 +163,11 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
         go(id);
         assert.equal(g.end, 0);
         op(id, "inspect", id === "a" ? 4 : 5);
+      }
+      go("a");
+      op("a", "inspect", 8);
+      assert.ok(g.records[8]);
+      for (const id of ["a", "c"]) {
         go(id);
         op(id, "verdict", 1);
       }

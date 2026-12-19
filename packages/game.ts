@@ -1,5 +1,7 @@
 import { area, found, investigate, suit, updateField } from "./field";
-import { near, walk, sign, exitZ } from "./ship";
+import { near } from "./ship";
+import { worlds } from "./collision";
+import { sign, exitZ, camps } from "./terrain";
 import { z } from "zod";
 export type Deck = "A" | "B";
 export const other = (d: Deck): Deck => (d === "A" ? "B" : "A");
@@ -9,7 +11,6 @@ export const request = z.object({
     "lamp",
     "decoy",
     "verdict",
-    "cord",
     "card",
     "check",
     "hatch",
@@ -37,12 +38,9 @@ export const request = z.object({
     "knock",
     "duct",
     "transfer",
-    "trim",
     "jack",
     "azimuth",
     "mark",
-    "course",
-    "lock",
     "say",
     "voice",
   ]),
@@ -79,7 +77,6 @@ export function initial(code: string) {
     records: Array<number>(9).fill(0),
     split: 0,
     sampleDue: 0,
-    cord: { A: false, B: false },
     solo: false,
     botAt: 0,
     checked: { A: false, B: false },
@@ -125,16 +122,12 @@ export function initial(code: string) {
     power: 0,
     fan: 0,
     awake: 0,
-    trim: { A: 0, B: 0 },
-    purge: 0,
-    sample: 0,
     clear: 0,
     good: (Math.floor(seed / 5) % 3) + 1,
     jack: { A: 0, B: 0 },
     comms: 0,
     reveal: 0,
     azimuth: 265,
-    course: 0,
     axis: 32 + (seed % 97),
     offset: 6 + (seed % 12),
     moon: 0,
@@ -147,15 +140,6 @@ export function initial(code: string) {
   };
 }
 export type Game = ReturnType<typeof initial>;
-export const target = (g: Game, d: Deck) =>
-  d === "A"
-    ? g.purge < 50
-      ? 65
-      : 40
-    : (g.purge < 50 ? 40 : 65) + Math.round((g.trim.A - targetA(g)) * 0.45);
-const targetA = (g: Game) => (g.purge < 50 ? 65 : 40);
-export const stable = (g: Game, d: Deck) =>
-  Math.abs(g.trim[d] - target(g, d)) <= 8;
 export const failed = (g: Game, d: Deck) =>
   ((g.good + (d === "A" ? 0 : 1)) % 3) + 1;
 export const star = (g: Game, sun: boolean) =>
@@ -178,7 +162,7 @@ export function advance(g: Game, t: number) {
     near(g, "A", g.pose.B[0], g.pose.B[1], 3)
   )
     g.met = t;
-  if (g.leg === 2 && !g.sealed && g.pose.B[1] >= 20 && g.pose.A[1] < 12.5)
+  if (g.leg === 1 && !g.sealed && g.pose.B[1] >= 20 && g.pose.A[1] < 12.5)
     g.sealed = t;
   for (const d of ["A", "B"] as const)
     if (g.hatch[d] && !g.outside[d] && g.pose[d][0] * sign(d) > 11.8)
@@ -187,27 +171,7 @@ export function advance(g: Game, t: number) {
   for (const d of ["A", "B"] as const) updateField(g, d, t);
   if (g.light && t - g.light >= pressureLimit && g.online.A && g.online.B)
     resetPressure(g, t, "Pressure too high • safety valve opened");
-  if (!g.fan || g.clear) return;
-  if (!g.awake && t - g.fan >= 2600) g.awake = t;
-  if (
-    !g.awake ||
-    !g.online.A ||
-    !g.online.B ||
-    !stable(g, "A") ||
-    !stable(g, "B")
-  ) {
-    if (g.sample) g.sample = 0;
-    return;
-  }
-  if (!g.sample) {
-    g.sample = t;
-    return;
-  }
-  if (t - g.sample < 100) return;
-  const limit = g.purge < 50 ? 50 : 100;
-  g.purge = Math.min(limit, g.purge + (t - g.sample) / 135);
-  g.sample = g.purge === limit ? 0 : t;
-  if (g.purge >= 100) g.clear = t;
+  if (g.fan && !g.clear && t - g.fan >= 3000) g.awake = g.clear = t;
 }
 export function act(g: Game, d: Deck, a: Action, t: number) {
   const b = d === "B",
@@ -242,9 +206,9 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     return;
   }
   const f = g.suit[d];
-  if (g.end || (f.rescue && t - f.rescue < 2400)) return;
+  if (g.end || (f.rescue && t - f.rescue < 3600)) return;
   if (op === "inspect" && v !== undefined && v < 9) investigate(g, d, v, t);
-  if (op === "lamp") f.torch = !f.torch;
+  if (op === "lamp" && f.battery > 0) f.torch = !f.torch;
   if (op === "decoy" && g.split && t - g.suit[other(d)].distract >= 38000)
     g.suit[other(d)].distract = t;
   if (
@@ -252,8 +216,9 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     (v === 1 || v === 2) &&
     g.outside[d] &&
     found(g, d) &&
+    g.records[8] &&
     area(g, d).camp === 2 &&
-    near(g, d, 75 * sign(d), exitZ(d), 2.55)
+    near(g, d, camps(d)[2][0] * sign(d), exitZ(d) + camps(d)[2][1], 2.55)
   ) {
     f.vote = v;
     if (g.solo && d === "A" && g.suit.B.vote) g.suit.B.vote = v;
@@ -264,9 +229,10 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     op === "pose" &&
     a.pose &&
     (!g.wake || (t - g.wake > 3200 && (!b || g.awake))) &&
-    walk(g, d, a.pose[0], a.pose[1])
+    worlds[d].acceptPose(g, g.pose[d][0], g.pose[d][1], a.pose[0], a.pose[1])
   ) {
     g.pose[d] = a.pose;
+    f.crouch = a.value === 2;
     if (a.value === 1 && g.outside[d]) f.noise = t + 1200;
   }
   if (!g.wake) {
@@ -276,7 +242,7 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
   if (t - g.wake < 3200) return;
   if (
     op === "hatch" &&
-    g.balance === 3 &&
+    g.balance === 2 &&
     near(g, d, sign(d) * 1.5, exitZ(d)) &&
     !g.hatch[d]
   )
@@ -290,12 +256,12 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
   if (g.shared && op === "wave") g.wave[d] = t;
   if (
     g.shared &&
-    g.leg === 2 &&
+    g.leg === 1 &&
     g.sealed &&
     (b
       ? near(g, d, -2.2, 25.55, 2.55) && g.pose.B[1] > 25.9
       : near(g, d, 1.52, -0.64)) &&
-    g.balance < 3 &&
+    g.balance < 2 &&
     t - Math.max(g.balanceAt, g.legAt) >= 2000 &&
     g.online.A &&
     g.online.B
@@ -330,9 +296,9 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
   }
   if (
     g.met &&
-    g.leg < 2 &&
+    !g.leg &&
     near(g, d, b ? 3.21 : -3.1, -0.64) &&
-    t - g.legAt >= (g.leg ? 9000 : 2000)
+    t - g.met >= 18000
   ) {
     if (!b && op === "report" && !g.report && g.scan) g.report = t;
     if (b && op === "drift" && !g.drift) g.drift = t;
@@ -371,7 +337,7 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     a.message &&
     t - (g.chat.filter((x) => x.deck === d).at(-1)?.time ?? 0) > 450
   ) {
-    const mimic = !b && g.leg === 2 && g.balance < 3;
+    const mimic = !b && g.leg === 1 && g.balance < 2;
     g.chat = [
       ...g.chat.slice(-4),
       {
@@ -391,27 +357,7 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
       else g.trip = t;
     }
   }
-  if (
-    op === "trim" &&
-    atPanel(g, d) &&
-    g.fan &&
-    (!b || g.awake) &&
-    !g.clear &&
-    v !== undefined &&
-    v <= 100
-  )
-    g.trim[d] = v;
-  if (op === "cord" && g.clear && near(g, d, -1.35, b ? 14.45 : 11.45, 1.95))
-    g.cord[d] = true;
-  if (
-    op === "jack" &&
-    atPanel(g, d) &&
-    g.cord[d] &&
-    g.clear &&
-    !g.comms &&
-    v &&
-    v <= 3
-  ) {
+  if (op === "jack" && atPanel(g, d) && g.clear && !g.comms && v === g.good) {
     g.jack[d] = v;
     if (g.jack.A === g.good && g.jack.B === g.good) {
       g.comms = t;
@@ -427,12 +373,9 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     else if (Math.abs(diff(g.azimuth, star(g, true))) <= 2) g.sun = t;
     else g.scopeMiss = g.miss = t;
   }
-  if (!b && op === "course" && v !== undefined) g.course = v;
-  if (!b && op === "lock") {
-    if (g.sun && g.moon && g.course === g.axis && g.online.B) {
-      g.fix = t;
-      g.chart = t + 2500;
-    } else g.miss = t;
+  if (g.moon && g.sun) {
+    g.fix = t;
+    g.chart = t + 4400;
   }
 }
 

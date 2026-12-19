@@ -1305,3 +1305,40 @@ kbd {
 .transmit button:hover {
   color: #1e211d;
 }
+
+.cutBlack {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  z-index: 30;
+}
+.lostIce.attack {
+  background: radial-gradient(ellipse, #090202 15%, #501612 66%, black);
+  animation: collapse 3.6s both;
+}
+.lostIce.freeze {
+  background: radial-gradient(ellipse, #0a2331, #c6e8f3);
+  animation: collapse 3.6s both;
+}
+@keyframes collapse {
+  0% {
+    opacity: 0.34;
+    letter-spacing: 4px;
+  }
+  18% {
+    opacity: 1;
+  }
+  45%,
+  78% {
+    background: #010305;
+    color: #cfd7da;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lostIce {
+    animation: none !important;
+  }
+}

@@ -1,11 +1,16 @@
 import { finishes } from "./finish";
 import {
-  stations,
-  ridges,
+  cableAt,
+  camps,
+  rocks,
+  ruins,
+  flags,
   width,
   fieldHeight,
   tunnelAxis,
-} from "../../packages/field";
+} from "../../packages/terrain";
+import { bulkheadClosed, stairsClosed } from "../../packages/collision";
+import { gaiaChart } from "./gaia";
 import { exitZ, sign, floorAt } from "../../packages/ship";
 import { partner } from "./Camera";
 import { route, pressure } from "../../packages/game";
@@ -13,8 +18,6 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
-  target,
-  stable,
   failed,
   pad,
   star,
@@ -27,6 +30,8 @@ export function build(scene: T.Scene, deck: Deck) {
   const B = deck === "B",
     root = new T.Group();
   scene.add(root);
+  const stations = camps(deck),
+    ridges = rocks(deck);
   const surface = finishes(root),
     { prop } = surface;
   const fixed = new Map<
@@ -322,7 +327,7 @@ export function build(scene: T.Scene, deck: Deck) {
     root.add(l);
     return l;
   }
-  const sky = new T.HemisphereLight(0xb5daff, 0x896956, 0.43);
+  const sky = new T.HemisphereLight(0xb5daff, 0x896956, 0.065);
   root.add(sky);
   const warm = spot(-1, 2.45, 1, 0xffbe72, 7),
     bay = spot(-1, -2.65, 24, 0xffb253, 10),
@@ -330,6 +335,28 @@ export function build(scene: T.Scene, deck: Deck) {
     hall = spot(0, -0.35, 12, 0xffc06d, 6);
   spot(3, 1.87, 0.44, 0x8ec9fd, 3);
   spot(1, -2.75, 21, 0x85dfed, 4);
+  const coneGeo = new T.ConeGeometry(1.37, 3.37, 32, 1, true);
+  coneGeo.rotateX(Math.PI / 2);
+  coneGeo.translate(0, 0, -1.685);
+  const beamFade = canvas(2, 128);
+  const fade = beamFade.createLinearGradient(0, 0, 0, 128);
+  fade.addColorStop(0, "#ffffff00");
+  fade.addColorStop(0.46, "#ffffffcc");
+  fade.addColorStop(1, "#ffffff00");
+  beamFade.fillStyle = fade;
+  beamFade.fillRect(0, 0, 2, 128);
+  const dustCone = new T.Mesh(
+    coneGeo,
+    new T.MeshBasicMaterial({
+      map: tex(beamFade),
+      color: 0xffefd3,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+  );
+  root.add(dustCone);
   const lamp = new T.SpotLight(0xffefd3, 0, 23, 0.54, 0.72, 1.52);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(1024, 1024);
@@ -426,8 +453,15 @@ export function build(scene: T.Scene, deck: Deck) {
     box(s * 4.8, 0.53, 1, 0.14, 1.06, 6, paint);
     box(s * 4.8, 2, 1, 0.06, 2, 6, glass);
     for (let i = -2; i <= 4; i++) box(s * 4.8, 2, i, 0.14, 2, 0.08, cream);
-    box(s * 2.9, 1.5, 4, 3.8, 3, 0.16, paint);
-    box(s * 2.9, 0.35, 3.9, 3.8, 0.67, 0.06, navy);
+    for (const [x, w] of s < 0
+      ? [[-2.9, 3.8]]
+      : [
+          [1.37, 0.74],
+          [3.98, 1.64],
+        ]) {
+      box(x, 1.5, 4, w, 3, 0.16, paint);
+      box(x, 0.35, 3.9, w, 0.67, 0.06, navy);
+    }
     box(s * 2.85, 2.77, 0.84, 2.7, 0.04, 0.19, white);
   }
   for (let i = 0; i < 60; i++) {
@@ -557,11 +591,12 @@ export function build(scene: T.Scene, deck: Deck) {
       );
     }
   }
+  box(0, -0.276, 13, 3, 0.38, 0.241, steel);
   const door = box(0, -1.25, 13, 3, 2.65, 0.17, navy, 0.055, 0, true);
   const stripe = box(0, -1.3, 13, 2.94, 0.155, 0.2, gold, 0, 0, true);
   changes.push((g, t) => {
-    door.position.x = stripe.position.x =
-      g.shared && !g.sealed ? Math.min(3.22, (t - g.shared) * 0.003) : 0;
+    door.position.x = stripe.position.x = bulkheadClosed(g) ? 0 : 3.22;
+    door.visible = stripe.visible = bulkheadClosed(g);
   });
   for (const s of [-1, 1]) {
     ink(
@@ -575,23 +610,8 @@ export function build(scene: T.Scene, deck: Deck) {
       "#ffaf64",
       s === 1 ? 0 : P,
     );
-    const z = s === 1 ? 11.45 : 14.45;
-    box(-1.39, -1.5, z, 0.32, 2.04, 0.93, navy, 0.033);
-    for (let i = 0; i < 4; i++)
-      put(
-        new T.TorusGeometry(0.23 + i * 0.019, 0.016, 6, 32),
-        black,
-        -1.19,
-        -1.38,
-        z,
-        0,
-        P / 2,
-      );
-    ink("SPARE CABLE", -1.2, -0.94, z, 0.85, 0.13, brass, "#101815", P / 2);
-    hit(s === 1 ? "cordA" : "cordB", -1.13, -1.31, z, 0.3, 1.28);
-    hits.at(-1)!.scale.z = 46;
   }
-  // Crew bunk recessed against starboard, paper cards and signed log.
+  // Crew bunk and watch log.
   box(1.27, -2.12, 11.91, 0.53, 0.79, 1.65, wood);
   box(1.24, -1.67, 11.91, 0.57, 0.17, 1.67, "#809689", 0.08);
   box(1.25, -1.49, 12.45, 0.47, 0.17, 0.45, cream, 0.07);
@@ -617,6 +637,7 @@ export function build(scene: T.Scene, deck: Deck) {
     "#ffd398",
     -P / 2,
   );
+  box(1.245, -1.14, 11.981, 0.096, 0.783, 1.09, wood);
   hit("log", 1.14, -1.12, 11.97, 0.18, 0.8);
   hits.at(-1)!.scale.z = 65;
   // Machinery bay
@@ -700,7 +721,7 @@ export function build(scene: T.Scene, deck: Deck) {
     hit("tank" + i, x, -4.06, 25.87, 0.76, 0.72);
     changes.push((g, t, slow) =>
       light.color.set(
-        g.balance === 3
+        g.balance === 2
           ? "#62ffc6"
           : g.light && pressure(g).tank === i
             ? slow || t - g.light > 1250 || Math.sin(t * 0.009) > 0
@@ -711,7 +732,7 @@ export function build(scene: T.Scene, deck: Deck) {
     );
   }
   live(-2.3, -3.004, 25.73, 2.68, 0.214, (g, t) =>
-    g.balance === 3
+    g.balance === 2
       ? "PRESSURE SAFE"
       : g.radio
         ? "CALL   " +
@@ -768,21 +789,13 @@ export function build(scene: T.Scene, deck: Deck) {
         ? (g.checked[d] ? "SAMPLE LOGGED" : "MIDNIGHT SAMPLE") +
           "|24 DEC   /   60° S"
         : g.clear
-          ? "JACK " +
-            (g.jack[d] || "–") +
-            "    PARTNER " +
-            (g.jack[other(d)] || "–") +
-            "|" +
-            (g.comms ? "INTERCOM LIVE" : "MATCH GREEN JACK")
+          ? g.comms
+            ? "INTERCOM LIVE"
+            : "RECONNECT LINE|USE GREEN JACK"
           : g.fan
-            ? "CLEAN AIR " +
-              Math.floor(g.purge) +
-              "%|DIAL " +
-              g.trim[d] +
-              "  AIM " +
-              target(g, d)
+            ? "EXTRACTING GAS"
             : b
-              ? "HALON  /  VENT " + g.trunk + "|RING BELL"
+              ? "GAS  /  VENT " + g.trunk + "|RING BELL"
               : "VENT " +
                 (g.duct || "–") +
                 "|" +
@@ -818,19 +831,12 @@ export function build(scene: T.Scene, deck: Deck) {
     );
     needle.geometry.translate(0, 0.06, 0);
     changes.push((g) => {
-      band.rotation.z = (50 - target(g, d)) * 0.0455;
-      needle.rotation.z = (50 - g.trim[d]) * 0.0455;
+      band.rotation.z = 0;
+      needle.rotation.z = g.clear ? 0 : g.fan ? 0.74 : 1.87;
     });
     wheel(x + 0.005, gy, z + 0.125, 0.126);
-    hit("trim", x + 0.01, gy, z + 0.176, 0.37, 0.37);
-    ink(
-      "AIRFLOW DIAL • HOLD GREEN",
-      x + 0.23,
-      y + 0.81,
-      z + 0.018,
-      0.77,
-      0.075,
-    );
+
+    ink("AUTO EXTRACT • AIR", x + 0.23, y + 0.81, z + 0.018, 0.77, 0.075);
     if (b) {
       put(
         new T.CylinderGeometry(0.062, 0.14, 0.192, 24),
@@ -857,7 +863,7 @@ export function build(scene: T.Scene, deck: Deck) {
         m.color.set(
           !g.clear
             ? "#384142"
-            : failed(g, d) === i
+            : i !== g.good
               ? "#ff2e18"
               : g.jack[d] === i
                 ? "#fffabb"
@@ -907,16 +913,21 @@ export function build(scene: T.Scene, deck: Deck) {
     for (let i = 0; i < 8; i++)
       box(x, 0.15 + i * 0.048, -0.62, w * 0.7, 0.022, 0.036, black);
   }
-  live(-0.28, 1.37, -0.62, 0.706, 0.189, (g) => "COURSE  " + pad(g.course));
-  key("helm", "COURSE", -0.42, 1.093, -0.616, 0.34, brass);
-  key("lock", "LOCK", -0.068, 1.093, -0.616, 0.26);
-  for (const [i, s] of [
-    "MOON − 180°",
-    "+ SUN, THEN ÷ 2",
+  live(-0.28, 1.37, -0.62, 0.706, 0.189, (g) =>
+    g.fix
+      ? "FIX SAVED"
+      : g.comms
+        ? "MOON " + (g.moon ? "●" : "○") + "  SUN " + (g.sun ? "●" : "○")
+        : "CHART  /  60 S",
+  );
+  ink("SCOPE REPEATER", -0.28, 1.156, -0.615, 0.68, 0.095);
+  for (const [i, title] of [
+    "MOON ASTERN",
+    "SUN AHEAD",
     "— JONAS / 03",
   ].entries())
     ink(
-      s,
+      title,
       0.367,
       1.396 - i * 0.113,
       -0.605,
@@ -931,9 +942,9 @@ export function build(scene: T.Scene, deck: Deck) {
   ring(0.675, 1.05, -0.41, 0.049, 0.01, cream);
   const lanes = ["LEFT", "CENTER", "RIGHT"];
   live(1.52, 1.363, -0.61, 1.19, 0.22, (g) =>
-    g.balance === 3
+    g.balance === 2
       ? "GROUNDED   /   12%"
-      : g.leg === 2
+      : g.leg === 1
         ? "AETHER 21% • AZOTH RISING|HIGH PRESSURE  /  TANK " +
           (pressure(g).tank + 1)
         : "HULL PRESSURE|ALL TANKS SAFE",
@@ -954,7 +965,7 @@ export function build(scene: T.Scene, deck: Deck) {
   wheel(3.72, 1.185, -0.383, 0.27, wood);
   ring(3.72, 1.185, -0.38, 0.244, 0.012, brass);
   live(2.97, 1.405, -0.61, 0.943, 0.21, (g) =>
-    g.leg === 2
+    g.leg === 1
       ? "ENGINES OFF"
       : "ROCK  " +
         (g.beam ? lanes[route(g).rock] : "–") +
@@ -994,12 +1005,13 @@ export function build(scene: T.Scene, deck: Deck) {
       P / 2,
       true,
     );
+    box(s * 1.54, -0.174, z, 0.313, 0.474, 2, steel);
     const status = lit("#ff230e");
     ball(s * 1.341, -0.46, z + 0.83, 0.062, status);
     ink(
       "MAIN DECK EXIT",
       s * 1.379,
-      -0.65,
+      -0.148,
       z,
       1.41,
       0.16,
@@ -1008,23 +1020,24 @@ export function build(scene: T.Scene, deck: Deck) {
       (-s * P) / 2,
     );
     live(
-      s * 1.34,
-      -0.805,
+      s * 1.372,
+      -0.311,
       z,
       1.51,
       0.109,
       (g) =>
-        g.balance === 3
+        g.balance === 2
           ? "EXTERIOR PRESSURE EQUALIZED — MANUAL EXIT UNLOCKED"
           : "SEALED — SUB-ZERO / TRANSIT ACTIVE",
       (-s * P) / 2,
     );
     hit("hatch" + d, s * 1.35, -1.37, z, 0.2, 2.12);
     hits.at(-1)!.scale.z = 95;
+    const hatchHit = hits.at(-1)!;
     changes.push((g, t) => {
-      status.color.set(g.balance === 3 ? "#49ff98" : "#ff4123");
-      hatch.position.z = port.position.z =
-        z + (g.hatch[d] ? s * Math.min(2, (t - g.hatch[d]) * 0.004) : 0);
+      status.color.set(g.balance === 2 ? "#49ff98" : "#ff4123");
+      hatch.visible = port.visible = !g.hatch[d];
+      hatchHit.position.y = g.hatch[d] ? -40 : -1.37;
     });
     box(s * 4.76, -2.79, z, 6.54, 0.34, 4.42, steel);
     for (let i = 0; i < 12; i++)
@@ -1229,6 +1242,57 @@ export function build(scene: T.Scene, deck: Deck) {
     glow(root, s * 3.94, -0.5, z, 0.89, lab ? 0x8edbff : 0xffb570);
     contact(s * 5.08, -2.59, z, 2.1, 3.3);
     if (lab) {
+      // The sample open on the cart is the one described in the lab copy.
+      box(5.146, -1.566, z, 0.367, 0.042, 0.748, steel, 0.012);
+      box(5.143, -1.53, z, 0.328, 0.046, 0.694, surface.mud, 0.009);
+      for (let j = -1; j <= 1; j++) {
+        put(
+          new T.SphereGeometry(1, 18, 8).scale(0.042, 0.006, 0.124),
+          "#596632",
+          5.155 + j * 0.034,
+          -1.496 + j * 0.004,
+          z - 0.092,
+          0,
+          0.415 * j,
+        );
+      }
+      cyl(5.138, -1.476, z + 0.143, 0.026, 0.061, "#382b18", "z");
+      for (const k of [-1, 1])
+        for (const v of [-1, 0, 1])
+          box(
+            5.138 + k * 0.033,
+            -1.49,
+            z + 0.143 + v * 0.021,
+            0.039,
+            0.005,
+            0.005,
+            black,
+          );
+      ink(
+        "12   /   THOTH     •     ATLAS",
+        4.943,
+        -1.72,
+        z,
+        0.686,
+        0.092,
+        cream,
+        black,
+        -P / 2,
+      );
+      for (let j = 0; j < 2; j++) {
+        box(
+          4.975,
+          -2.154,
+          z - 0.704 + 1.409 * j,
+          0.047,
+          0.644,
+          1.209,
+          gray,
+          0.018,
+        );
+        cyl(4.929, -1.939, z - 0.704 + 1.409 * j, 0.02, 0.349, steel, "z");
+      }
+
       prop(
         "industrial_microscope",
         5.24,
@@ -1291,8 +1355,8 @@ export function build(scene: T.Scene, deck: Deck) {
   prop("industrial_caged_sconce", -0.86, -0.8, 8.35, 0.34, 1.57, root, true);
   prop("drawer_cabinet", 3.83, 0, 3.47, 1.17, P);
   prop("metal_office_desk", -2.46, 0, 3.44, 1.64, P);
-  record(2, -3.04, 1.25, 3.75, P, "GALLEY");
-  record(3, 3.11, -3.96, 28.072, P, "DOORS");
+
+  record(3, 3.11, -3.96, 28.072, P, "AETHER");
   prop("desk_lamp_arm_01", -2.05, 0.79, 3.45, 0.62, -2.78, root, true);
   prop("office_notepads", -2.61, 0.79, 3.3, 0.37, -0.2);
   prop(
@@ -1430,6 +1494,209 @@ export function build(scene: T.Scene, deck: Deck) {
     }
   }
 
+  // Galley, two-tier berths and Jonas's locker, through the bridge aft door.
+  box(2.955, -0.09, 5.98, 3.72, 0.18, 3.96, wood);
+  box(2.955, 2.94, 5.98, 3.83, 0.16, 3.95, cream);
+  box(1.112, 1.46, 5.98, 0.114, 2.92, 3.96, paint);
+  box(4.8, 1.46, 5.98, 0.14, 2.92, 4, paint);
+  box(2.96, 1.46, 7.88, 3.7, 2.92, 0.14, paint);
+  box(2.45, 2.62, 4, 1.43, 0.76, 0.16, navy);
+  ink("MESS   /   BERTHS", 2.45, 2.52, 3.9, 1.27, 0.149, black, "#ffeda4", P);
+  ink("BRIDGE", 2.45, 2.51, 4.1, 0.98, 0.14);
+  for (const x of [1.74, 3.16]) box(x, 1.18, 4, 0.084, 2.39, 0.22, steel);
+  for (let k = 0; k < 5; k++)
+    box(2.94, 2.803, 4.29 + 0.82 * k, 3.59, 0.104, 0.071, gray);
+  box(1.62, 0.803, 5.86, 0.9, 0.095, 1.96, wood, 0.032);
+  for (const z of [5.16, 6.56]) {
+    cyl(1.62, 0.409, z, 0.066, 0.808, steel);
+    cyl(1.62, 0.033, z, 0.184, 0.065, gray);
+  }
+  for (let i = 0; i < 4; i++) {
+    const z = 5.18 + i * 0.445;
+    box(1.66, 0.943, z, 0.59, 0.176, 0.37, steel, 0.051);
+    box(1.66, 1.028, z, 0.621, 0.036, 0.393, cream, 0.016);
+    box(1.66, 1.048, z, 0.074, 0.006, 0.395, i < 2 ? navy : rust);
+    ink(
+      i < 2 ? "CREW 0" + (i + 1) : "D–6  /  POST 04",
+      1.961,
+      0.947,
+      z,
+      0.311,
+      0.079,
+      i < 2 ? black : "#6d160b",
+      "#fdd19a",
+      P / 2,
+    );
+  }
+  box(1.72, 0.49, 7.43, 1.14, 0.98, 0.75, surface.green, 0.018);
+  box(1.72, 1, 7.43, 1.17, 0.06, 0.78, steel);
+  for (const x of [1.44, 1.98]) {
+    cyl(x, 1.052, 7.42, 0.2, 0.036, black);
+    cyl(x, 1.18, 7.42, 0.165, 0.23, steel);
+    cyl(x, 1.31, 7.42, 0.181, 0.033, gray);
+  }
+  for (const y of [0.41, 1.49]) {
+    box(4.24, y, 6.5, 0.86, 0.127, 2.31, navy, 0.018);
+    box(4.24, y + 0.131, 6.5, 0.83, 0.17, 2.28, "#9a927d", 0.069);
+    box(4.24, y + 0.25, 7.21, 0.69, 0.127, 0.43, cream, 0.055);
+    box(4.24, y + 0.229, 6.064, 0.856, 0.087, 1.42, "#45473d", 0.037);
+    cyl(3.82, y + 0.31, 5.93, 0.023, 1.12, steel, "z");
+  }
+  for (const z of [5.36, 7.62]) cyl(3.84, 1.19, z, 0.031, 2.39, steel);
+  box(3.26, 1.06, 7.51, 0.74, 2.12, 0.63, navy, 0.03);
+  for (let j = 0; j < 7; j++)
+    box(3.26, 1.8 + 0.027 * j, 7.182, 0.52, 0.012, 0.042, black);
+  ink("JONAS   /   03", 3.26, 1.668, 7.167, 0.55, 0.077, black, "#efd9a9", P);
+  record(2, 3.26, 1.274, 7.145, P, "GALLEY");
+  prop("hanging_industrial_lamp", 2.58, 2.242, 5.73, 0.55, 0, root, true);
+  const mess = spot(2.56, 2.17, 5.71, 0xffb664, 5.9, 4.2);
+  glow(root, 2.56, 2.185, 5.71, 0.98, 0xffb664, 0.42);
+  // Adjacent to the chart cabinet, a spool deck and a transmission log.
+  box(-5.23, -1.398, 9.04, 0.38, 0.35, 0.56, navy, 0.015);
+  for (const z of [8.9, 9.16]) {
+    cyl(-5.022, -1.347, z, 0.107, 0.034, steel, "x");
+    cyl(-4.991, -1.347, z, 0.069, 0.038, black, "x");
+  }
+  ink(
+    "SHORTWAVE   2182",
+    -5,
+    -1.507,
+    9.04,
+    0.54,
+    0.067,
+    black,
+    "#ffc56a",
+    P / 2,
+  );
+  // Windows have a clear sight line at eye level with granular ice at the seals.
+  const frostCanvas = canvas(256, 512);
+  for (let n = 0; n < 21000; n++) {
+    const x = rnd() * 256,
+      y = rnd() * 512,
+      h = Math.min(x, 256 - x, y * 0.65, (512 - y) * 0.65);
+    if (h > rnd() * 25) continue;
+    frostCanvas.fillStyle = "rgba(192,216,222," + rnd() * 0.31 + ")";
+    frostCanvas.fillRect(x, y, 0.4 + rnd() * 2, 1 + rnd() * 6);
+  }
+  for (let j = 0; j < 40; j++) {
+    const x = 256 * rnd(),
+      y = rnd() * 512;
+    frostCanvas.fillStyle = "#bbcfd81f";
+    frostCanvas.fillRect(x, y, 0.64, 4 + rnd() * 31);
+  }
+  const frostPane = new T.MeshBasicMaterial({
+    map: tex(frostCanvas),
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  for (let k = -5; k < 5; k++)
+    put(
+      new T.PlaneGeometry(0.92, 2.03),
+      frostPane,
+      (k + 0.5) * 0.95,
+      1.951,
+      -2.222,
+      -0.21,
+    );
+  // Self-illuminated route strips on both stairs and landings. Fire shutters retract on clearance.
+  const guideLight = lit("#bba479");
+  for (const base of [4, 16]) {
+    const y = base === 4 ? 0 : -5.2,
+      z = base === 4 ? 4 : 20;
+    const shutter = box(
+      0,
+      y + 1.22,
+      z,
+      1.93,
+      2.44,
+      0.125,
+      navy,
+      0.028,
+      0,
+      true,
+    );
+    const latch = box(0, y + 1.42, z, 1.91, 0.116, 0.143, red, 0, 0, true);
+    changes.push((g) => {
+      latch.visible = shutter.visible = stairsClosed(g);
+    });
+    for (let j = 0; j < 16; j++)
+      for (const k of [-1, 1])
+        box(
+          k * 0.792,
+          (base === 4 ? 0 : -2.6) - j * 0.1625 + 0.014,
+          base + 0.125 + j * 0.25,
+          0.044,
+          0.012,
+          0.195,
+          guideLight,
+        );
+  }
+  for (let j = 0; j < 16; j++)
+    for (const k of [-1, 1])
+      box(k * 0.771, -2.566, 8.25 + j * 0.5, 0.035, 0.01, 0.346, guideLight);
+  for (const k of [-1, 1]) {
+    for (const z of [8.6, 11.23, 14.76, 15.61])
+      box(k * 0.756, -2.533, z, 0.22, 0.02, 0.056, guideLight);
+    ink(
+      k === 1 ? "↑  BRIDGE" : "↑  ENGINE ROOM",
+      0,
+      -0.364,
+      k === 1 ? 8.12 : 15.88,
+      1.46,
+      0.132,
+      black,
+      "#aef4c9",
+      k === 1 ? 0 : P,
+    );
+    box(0, -0.374, k === 1 ? 8.05 : 15.95, 1.94, 0.255, 0.105, navy);
+  }
+  ink("MAST SCOPE  ←", -0.21, -3.123, 20.128, 1.38, 0.152);
+  ink("TANKS  →", -0.21, -3.321, 20.128, 1.19, 0.133);
+  const crt = spot(-1.38, 1.43, -0.29, 0x7effd7, 1, 1.85);
+  const backup = spot(-2.02, -3.73, 23.03, 0x82e6c9, 0.69, 1.69);
+  const beacon = new T.SpotLight(0xff3017, 0, 8, 0.58, 0.83, 1.46);
+  beacon.position.set(-0.45, -2.79, 23.91);
+  root.add(beacon, beacon.target);
+  const dome = lit("#692e22");
+  cyl(-0.45, -2.561, 23.91, 0.129, 0.24, dome);
+  cyl(-0.45, -2.416, 23.91, 0.163, 0.056, steel);
+  const redGlow = glow(root, -0.45, -2.701, 23.91, 1.59, 0xff4718);
+  const rim = spot(0, -0.42, 13.86, 0x9be0ee, 4.3, 4);
+  const crtHalo = glow(root, -1.79, 1.43, -0.56, 0.79, 0x5fe4c5, 0.095);
+  for (const z of [9.8, 12.68, 14.14])
+    glow(root, 1.27, -0.48, z, 0.49, 0xff9654, 0.19);
+  changes.push((g, t, slow) => {
+    const k = slow
+      ? 1
+      : 0.968 +
+        0.019 * Math.sin(t * 0.013) +
+        0.013 * Math.sin(t * 0.046) -
+        0.18 * Math.pow(Math.max(0, Math.sin(t * 0.00164)), 68);
+    const emergency = (!!g.wake && !g.clear) || (!!g.sealed && g.balance < 2);
+    const a = slow ? 0 : t * 0.0032;
+    beacon.target.position.set(
+      -0.45 + Math.cos(a) * 4,
+      -3.91,
+      23.91 + Math.sin(a) * 4,
+    );
+    beacon.intensity = emergency ? 39 : 0;
+    redGlow.visible = emergency;
+    dome.color.set(emergency ? "#ff4321" : "#531d15");
+    guideLight.color.set(
+      !g.wake ? "#937247" : stairsClosed(g) ? "#f34428" : "#81d6b0",
+    );
+    mess.intensity = (g.power ? 0.35 : 6.9) * k;
+    warm.intensity = (g.power ? 2.16 : 9.65) * k;
+    bay.intensity = (emergency ? 3.34 : 8.7) * k;
+    hall.intensity = (g.wake ? 4 : 5.8) * k;
+    hall.position.set(-1.18, -0.47, 11.36);
+    crt.intensity = 0.68 * k;
+    backup.intensity = 0.65 * k;
+    crtHalo.material.opacity = 0.09 * k;
+    rim.intensity = g.sealed ? 1.61 : 4.4;
+  });
+
   // Seascape anchored to the vessel. Swells use a continuous displaced mesh.
   const oceanGeo = new T.PlaneGeometry(180, 180, 115, 115);
   oceanGeo.rotateX(-P / 2);
@@ -1473,7 +1740,7 @@ export function build(scene: T.Scene, deck: Deck) {
   });
   put(new T.SphereGeometry(139, 32, 16), skyMaterial, 0, 0, 6);
   changes.push((g) =>
-    skyMaterial.color.setScalar(g.balance === 3 ? (B ? 0.55 : 4.7) : 1),
+    skyMaterial.color.setScalar(g.balance === 2 ? (B ? 0.55 : 4.7) : 1),
   );
   const horizon = new T.Group(),
     gate = new T.Group(),
@@ -1525,67 +1792,199 @@ export function build(scene: T.Scene, deck: Deck) {
         3,
       );
   }
+  // The shore hunters and the partly seen silhouettes beyond the channel.
+  const hide = new T.MeshStandardMaterial({
+      color: 0x121b22,
+      roughness: 0.44,
+      normalMap: surface.texture("denim_fabric", true),
+    }),
+    horn = hide.clone(),
+    bone = hide.clone();
+  horn.color.set(0x493633);
+  horn.roughness = 0.26;
+  bone.color.set(0xb1aa91);
   function penguin(x: number, z: number) {
-    const group = new T.Group();
+    const group = new T.Group(),
+      head = new T.Group();
     marsh.add(group);
     group.position.set(x, 0.42, z);
-    const part = (
-      m: Mat,
-      y: number,
-      z: number,
-      w: number,
-      h: number,
-      d: number,
-    ) => shape(group, oval, m, 0, y, z, w, h, d);
-    const hull = new T.LatheGeometry(
+    group.add(head);
+    head.position.set(0, 2.05, 0.045);
+    const body = new T.LatheGeometry(
       [
-        [0, 0],
-        [0.36, 0.045],
-        [0.47, 0.37],
-        [0.49, 0.85],
-        [0.475, 1.38],
-        [0.375, 1.72],
-        [0.237, 2.11],
-        [0.29, 2.31],
-        [0.25, 2.49],
-        [0.1, 2.569],
-        [0, 2.58],
-      ].map(([a, b]) => new T.Vector2(a, b)),
-      36,
+        [0, 0.1],
+        [0.18, 0.12],
+        [0.33, 0.22],
+        [0.4, 0.63],
+        [0.421, 1.05],
+        [0.38, 1.42],
+        [0.32, 1.64],
+        [0.21, 1.88],
+        [0.156, 2.17],
+        [0, 2.23],
+      ].map(([x, y]) => new T.Vector2(x, y)),
+      32,
     );
-    const skin = new T.MeshStandardMaterial({
-      color: 0x101920,
-      roughness: 0.42,
-      normalMap: surface.texture("denim_fabric", true),
-    });
-    shape(group, hull, skin, 0, 0, 0, 1, 1, 0.89);
-    part("#747d73", 1.07, 0.217, 0.344, 0.954, 0.23);
-    part("#0c1820", 2.337, 0.056, 0.284, 0.234, 0.264);
-    shape(
-      group,
-      cone,
-      "#38291e",
-      0,
-      2.277,
-      0.474,
-      0.111,
-      0.57,
-      0.067,
-    ).rotation.x = 1.824;
-    for (const s of [-1, 1]) {
+    shape(group, body, hide, 0, 0, 0, 1, 1, 0.89);
+    shape(group, oval, bone, 0, 1.04, 0.193, 0.303, 0.786, 0.207).rotation.x =
+      -0.086;
+    shape(head, oval, hide, 0, 0.183, 0.041, 0.209, 0.257, 0.232).rotation.x =
+      0.23;
+    shape(head, oval, hide, 0, 0.063, 0, 0.186, 0.259, 0.162);
+    for (const k of [-1, 1]) {
+      shape(
+        head,
+        cone,
+        horn,
+        0,
+        0.167 + k * 0.037,
+        0.558,
+        0.084,
+        0.82,
+        0.042,
+      ).rotation.x = 1.805 - k * 0.045;
+      shape(head, oval, black, k * 0.147, 0.252, 0.19, 0.051, 0.051, 0.05);
+      shape(head, oval, amber, k * 0.166, 0.25, 0.224, 0.021, 0.016, 0.021);
+      shape(
+        head,
+        oval,
+        bone,
+        k * 0.184,
+        0.141,
+        0.126,
+        0.012,
+        0.106,
+        0.024,
+      ).rotation.x = 0.89;
       shape(
         group,
         oval,
-        black,
-        s * 0.495,
-        1.08,
+        hide,
+        k * 0.409,
+        1.067,
+        -0.014,
+        0.088,
+        0.752,
+        0.214,
+      ).rotation.set(0.24, 0, k * 0.171);
+      shape(group, oval, horn, k * 0.166, 0.07, 0.12, 0.147, 0.063, 0.278);
+      for (let j = -1; j <= 1; j++)
+        shape(
+          group,
+          cone,
+          horn,
+          k * 0.166 + j * 0.07,
+          0.07,
+          0.367,
+          0.033,
+          0.222,
+          0.032,
+        ).rotation.x = 1.719;
+      for (let j = 0; j < 9; j++)
+        shape(
+          group,
+          cone,
+          hide,
+          k * (0.435 + j * 0.009),
+          0.879 - 0.052 * j,
+          -0.124 - 0.017 * j,
+          0.04,
+          0.427,
+          0.092,
+        ).rotation.x = 3.56;
+    }
+    changes.push((g, t, slow) => {
+      const f = g.suit[deck],
+        charge = group === hunter && t < f.charge;
+      head.rotation.z =
+        slow || charge
+          ? 0
+          : 0.23 * Math.pow(Math.max(0, Math.sin(t * 0.00083 + x)), 12);
+      head.rotation.x = charge ? -0.26 : 0.04;
+    });
+    return group;
+  }
+  function quadruped(armoured: boolean) {
+    const group = new T.Group();
+    shape(group, oval, hide, 0, 0.78, 0, 0.354, 0.418, 0.936);
+    shape(group, oval, hide, 0, 0.897, 0.39, 0.412, 0.473, 0.555);
+    shape(group, oval, horn, 0, 0.72, 0.962, 0.254, 0.26, 0.427).rotation.x =
+      0.31;
+    shape(group, oval, hide, 0, 0.589, 1.253, 0.222, 0.133, 0.261);
+    for (let j = 0; j < 9; j++) {
+      const a = j / 9,
+        y = 1.177 - 0.14 * a - 0.211 * a * a;
+      shape(
+        group,
+        rock,
+        armoured ? hide : horn,
         0,
-        0.12,
-        0.72,
-        0.297,
-      ).rotation.z = s * 0.157;
-      shape(group, oval, amber, s * 0.165, 2.38, 0.273, 0.015, 0.013, 0.013);
-      shape(group, oval, black, s * 0.237, 0.06, 0.128, 0.18, 0.09, 0.32);
+        y,
+        0.643 - 0.173 * j,
+        0.46 - 0.122 * a,
+        0.23,
+        0.305,
+      ).rotation.x = -0.48;
+      shape(
+        group,
+        cone,
+        horn,
+        0,
+        y + 0.162,
+        0.554 - 0.173 * j,
+        0.086,
+        0.316,
+        0.117,
+      ).rotation.x = -0.62;
+    }
+    for (const k of [-1, 1]) {
+      shape(group, oval, amber, k * 0.175, 0.782, 1.204, 0.036, 0.02, 0.036);
+      shape(
+        group,
+        cone,
+        bone,
+        k * 0.142,
+        0.524,
+        1.359,
+        0.046,
+        0.217,
+        0.049,
+      ).rotation.x = 3;
+      for (const h of [-1, 1]) {
+        shape(
+          group,
+          oval,
+          hide,
+          k * 0.309,
+          0.66,
+          h * 0.588,
+          0.154,
+          0.446,
+          0.201,
+        ).rotation.x = h * 0.31;
+        shape(
+          group,
+          oval,
+          horn,
+          k * 0.358,
+          0.263,
+          h * 0.519,
+          0.087,
+          0.293,
+          0.094,
+        ).rotation.x = -h * 0.29;
+        shape(
+          group,
+          oval,
+          hide,
+          k * 0.367,
+          0.064,
+          h * 0.582 + 0.085,
+          0.138,
+          0.079,
+          0.19,
+        );
+      }
     }
     return group;
   }
@@ -1596,43 +1995,80 @@ export function build(scene: T.Scene, deck: Deck) {
   for (let i = 0; i < 5; i++) {
     const x = (i % 2 ? 1 : -1) * 5.96,
       z = -8 - i * 3;
-    shape(marsh, oval, "#716761", x, -0.37, z, 0.157, 0.204, 0.172);
-    shape(marsh, cone, "#35434b", x, -0.98, z, 0.348, 1, 0.348);
-    for (const side of [-1, 1])
-      shape(
-        marsh,
-        oval,
-        "#41383a",
-        x + side * 0.23,
-        -0.99,
-        z,
-        0.065,
-        0.459,
-        0.082,
+    shape(marsh, rock, surface.stone, x, -3.36, z, 2.01, 1.47, 1.92);
+
+    // The figures at the fog line never animate, even when the searchlight catches them.
+    const figure = new T.Group();
+    marsh.add(figure);
+    figure.position.set(x, -2.05, z);
+    figure.rotation.y = -Math.atan2(x, -z);
+    const wrap = new T.LatheGeometry(
+      [
+        [0.316, 0.566],
+        [0.264, 0.91],
+        [0.174, 1.169],
+        [0.24, 1.333],
+        [0.276, 1.427],
+        [0.192, 1.492],
+        [0.077, 1.522],
+      ].map(([u, v]) => new T.Vector2(u, v)),
+      24,
+    );
+    const fold = wrap.attributes.position;
+    for (let j = 0; j < fold.count; j++) {
+      const x = fold.getX(j),
+        y = fold.getY(j),
+        z = fold.getZ(j),
+        a = Math.atan2(z, x),
+        k = 1 + 0.092 * Math.cos(9 * a + y);
+      fold.setXYZ(
+        j,
+        x * k,
+        y + 0.063 * Math.sin(4 * a) * Math.max(0, 1 - y),
+        z * k,
       );
-    for (const s of [-1, 1]) {
+    }
+    wrap.computeVertexNormals();
+    shape(figure, wrap, hide, 0, 0, 0, 1, 1, 0.746);
+    shape(figure, oval, horn, 0, 1.636, 0, 0.135, 0.191, 0.152);
+    shape(figure, oval, hide, 0, 1.628, -0.053, 0.154, 0.24, 0.142);
+    for (const k of [-1, 1]) {
       shape(
-        marsh,
+        figure,
         oval,
-        "#896e63",
-        x + s * 0.122,
-        -1.68,
-        z,
+        hide,
+        k * 0.239,
+        1.154,
+        0,
+        0.073,
+        0.337,
+        0.096,
+      ).rotation.z = k * 0.041;
+      shape(figure, oval, horn, k * 0.259, 0.815, 0.026, 0.049, 0.123, 0.063);
+      shape(figure, oval, "#8c7163", k * 0.102, 0.443, 0, 0.073, 0.417, 0.083);
+      shape(
+        figure,
+        oval,
+        "#997560",
+        k * 0.102,
+        0.061,
+        0.048,
         0.077,
-        0.37,
-        0.082,
+        0.052,
+        0.164,
       );
-      shape(
-        marsh,
-        oval,
-        "#aa8971",
-        x + s * 0.122,
-        -2,
-        z + 0.077,
-        0.08,
-        0.05,
-        0.166,
-      );
+      for (let toe = 0; toe < 4; toe++)
+        shape(
+          figure,
+          oval,
+          "#997560",
+          k * (0.059 + toe * 0.029),
+          0.052,
+          0.172,
+          0.021,
+          0.026,
+          0.058 - 0.007 * toe,
+        );
     }
   }
   marsh.children.forEach((m) => {
@@ -1665,7 +2101,7 @@ export function build(scene: T.Scene, deck: Deck) {
   const atlas = tex(sky2),
     night = skyMaterial.map;
   changes.push((g) => {
-    skyMaterial.map = g.balance === 3 ? atlas : night;
+    skyMaterial.map = g.balance === 2 ? atlas : night;
     skyMaterial.color.setScalar(1);
   });
   const sun = shape(
@@ -1821,73 +2257,12 @@ export function build(scene: T.Scene, deck: Deck) {
   }
   if (!B)
     for (let i = 0; i < 3; i++) {
-      const a = new T.Group();
+      const a = quadruped(true);
       walkers.push(a);
       horizon.add(a);
       a.position.set(93 + i, -2.87, 2 + i * 9);
-      a.rotation.y = -P / 2;
-      a.scale.setScalar(0.88 + i * 0.091);
-
-      shape(
-        a,
-        new T.CylinderGeometry(1.05, 0.54, 2.54, 6),
-        black,
-        0,
-        4.04,
-        0,
-        1,
-        1,
-        1,
-      );
-      shape(a, cone, black, 0, 5.85, 0.05, 0.53, 1.72, 0.69);
-      shape(a, cone, black, 0, 3.12, 0, 1.1, 2.23, 0.92);
-      for (const side of [-1, 1]) {
-        shape(
-          a,
-          cone,
-          black,
-          side * 0.44,
-          1.31,
-          0,
-          0.325,
-          3.21,
-          0.42,
-        ).rotation.z = 0.078 * side;
-        shape(a, rock, black, side, 5.09, 0, 0.6, 0.36, 0.56);
-        shape(
-          a,
-          cone,
-          black,
-          side * 1.23,
-          3.66,
-          0,
-          0.253,
-          3.11,
-          0.29,
-        ).rotation.z = 0.127 * side;
-        shape(
-          a,
-          cone,
-          black,
-          side * 0.95,
-          5.71,
-          0,
-          0.275,
-          1.37,
-          0.376,
-        ).rotation.z = -0.44 * side;
-        shape(
-          a,
-          new T.CylinderGeometry(0.042, 0.054, 8.29, 6),
-          black,
-          1.51,
-          4.27,
-          0.26,
-          1,
-          1,
-          1,
-        );
-      }
+      a.rotation.y = -1.19;
+      a.scale.setScalar(3.17 + i * 0.23);
     }
   const leviathan = shape(
     horizon,
@@ -2011,12 +2386,12 @@ export function build(scene: T.Scene, deck: Deck) {
       r,
     );
     crag(ground, x, y + w * 0.87, z, w * 0.8, w * 0.32, w * 0.73, chunk, r);
-    prop("boulder_01", x + s * 0.41, y - 0.62, z, w * 2.05, r, ground);
+    prop("boulder_01", x, y - 0.62, z, w * 1.94, 0, ground);
   }
   for (let j = 0; j < 69; j++) {
     const r = 15.4 + rnd() * 67;
     for (const k of [-1, 1]) {
-      const q = (width(r) + 0.26 + rnd() * 2) * k;
+      const q = (width(r) + 1.91 + rnd() * 2) * k;
       if (k < 0 && Math.abs(r - 60) < 5) continue;
       crag(
         ground,
@@ -2046,7 +2421,7 @@ export function build(scene: T.Scene, deck: Deck) {
         7 + rnd() * 5,
         h * 0.71,
         6 + rnd() * 6,
-        glacier,
+        B ? darkCliff : glacier,
         r,
       );
       crag(
@@ -2061,7 +2436,181 @@ export function build(scene: T.Scene, deck: Deck) {
         r,
       );
     }
-  const hunter = penguin(0, 0);
+  // Survey wreckage and short blind walls for hiding from the patrol.
+  for (const [r, q, w, b, h] of ruins(deck)) {
+    const x = s * r,
+      z = ez + q,
+      y = fieldHeight(r, q);
+    box(
+      x,
+      y + h / 2 - 0.23,
+      z,
+      w,
+      h + 0.46,
+      b,
+      B ? iron : surface.planks,
+      0.028,
+    );
+    const across = w > b,
+      span = Math.max(w, b);
+    for (let j = -1; j <= 1; j++) {
+      const u = j * (span * 0.5 - 0.11),
+        a = x + (across ? u : 0),
+        c = z + (across ? 0 : u),
+        v = h + 0.18 + rnd() * 0.54;
+      box(a, y + v * 0.5 - 0.13, c, 0.138, v + 0.26, 0.132, steel);
+      box(a, y + v, c, 0.169, 0.087, 0.169, surface.ice);
+    }
+    box(x, y + h, z, w + 0.061, 0.13, b + 0.07, chunk, 0.04);
+    if (across) {
+      ink(
+        B
+          ? "D–6    /    LINE   " + r
+          : r === 27
+            ? "ARGENTINA   •   1887"
+            : r === 39
+              ? "KAISERLICHE  STATION"
+              : "PUERTO   /   ESPAÑA",
+        x,
+        y + h * 0.6,
+        z + (q > 0 ? -1 : 1) * (b / 2 + 0.02),
+        2.29,
+        0.28,
+        black,
+        "#d8caaa",
+        q > 0 ? P : 0,
+      );
+      if (B) {
+        cyl(x, y + 2.663, z, 0.048, 5.61, steel);
+        for (let j = 0; j < 3; j++)
+          box(x, y + 5.36 - 0.46 * j, z, 1.014, 0.095, 0.083, black);
+        glow(ground, x, y + 5.673, z, 0.95, 0xff3313, 0.43);
+      }
+    }
+  }
+  if (!B) {
+    // Thin water over rutted peat. Place the reed roots on the same height field as the player.
+    const blades: number[] = [],
+      pools = [
+        [23, -4, 3.5, 2],
+        [30, 5, 4.4, 2.8],
+        [41, -3, 4, 1.7],
+        [47, 9, 3.3, 2.1],
+        [55, 10, 4, 2.4],
+        [63, -8, 4.1, 2],
+        [71, 5, 3.5, 2.1],
+      ];
+    const water = new T.MeshStandardMaterial({
+      color: 0x253e43,
+      roughness: 0.19,
+      metalness: 0.43,
+      normalMap: surface.mud.normalMap,
+      normalScale: new T.Vector2(0.13, 0.13),
+      side: T.DoubleSide,
+    });
+    for (const [a, b, u, v] of pools) {
+      for (let j = 0; j < 2; j++) {
+        const patch = new T.RingGeometry(0.002, 1, 58, 19),
+          p = patch.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i),
+            z = p.getY(i),
+            theta = Math.atan2(z, x),
+            scale =
+              (1 + 0.083 * Math.sin(7 * theta) + 0.14 * Math.sin(3 * theta)) *
+              (j ? 0.71 : 1);
+          const r = a + u * x * scale,
+            q = b + v * z * scale;
+          p.setXYZ(i, r, fieldHeight(r, q) + 0.046 + j * 0.026, ez + q);
+        }
+        patch.computeVertexNormals();
+        patch.computeBoundingSphere();
+        const peat = surface.mud.clone();
+        peat.side = T.DoubleSide;
+        ground.add(new T.Mesh(patch, j ? water : peat));
+      }
+      for (let j = 0; j < 72; j++) {
+        const t = rnd() * 6.283,
+          r = a + u * Math.cos(t) * (0.86 + rnd() * 0.34),
+          q = b + v * Math.sin(t);
+        for (let k = 0; k < 8; k++) {
+          const x = r + rnd() * 0.21,
+            z = ez + q + rnd() * 0.26,
+            y = fieldHeight(x, z - ez) + 0.018;
+          blades.push(
+            x - 0.013,
+            y,
+            z,
+            x + 0.014,
+            y,
+            z,
+            x - 0.16 + rnd() * 0.24,
+            y + 0.19 + rnd() * 0.52,
+            z + rnd() * 0.22,
+          );
+        }
+      }
+    }
+    const grass = new T.BufferGeometry();
+    grass.setAttribute("position", new T.Float32BufferAttribute(blades, 3));
+    grass.computeVertexNormals();
+    ground.add(
+      new T.Mesh(
+        grass,
+        new T.MeshStandardMaterial({ color: 0x584831, side: T.DoubleSide }),
+      ),
+    );
+  } else {
+    for (let i = 0; i < 24; i++) {
+      const r = 22 + rnd() * 63,
+        k = i % 2 ? 1 : -1;
+      if (k < 0 && Math.abs(r - 60) < 10) continue;
+      const h = 7 + rnd() * 17,
+        q = k * (width(r) + 6 + rnd() * 6);
+      const peak = shape(
+        ground,
+        new T.ConeGeometry(1, 1, 7, 8),
+        darkCliff,
+        -r,
+        h * 0.39 - 5,
+        ez + q,
+        2 + rnd() * 2,
+        h,
+        2 + rnd() * 1.7,
+      );
+      peak.rotation.z = 0.24 * Math.sin(i * 2);
+      peak.rotation.x = -k * 0.152;
+    }
+  }
+  const banks = Array.from({ length: 32 }, (_, i) => {
+    const cloud = new T.Sprite(
+      new T.SpriteMaterial({
+        map: pollen,
+        color: B ? 0x86a3b9 : 0xcad4cb,
+        opacity: 0.108,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    cloud.scale.set(26 + rnd() * 22, 2.6 + rnd() * 5, 1);
+    cloud.position.set(
+      s * (19 + i * 2),
+      -3 + rnd() * 1.8,
+      ez + Math.sin(i * 1.78) * 16,
+    );
+    ground.add(cloud);
+    return cloud;
+  });
+  changes.push((g, t, slow) => {
+    banks.forEach((bank, i) => {
+      if (!slow)
+        bank.position.z =
+          ez + Math.sin(i * 1.78) * 16 + 4 * Math.sin(t * 0.00032 + i);
+      bank.visible = g.pose[deck][1] > ez - 18;
+    });
+  });
+  const hunter = B ? quadruped(false) : penguin(0, 0);
   ground.add(hunter);
   const shimmer = glow(ground, 0, 0, 0, 2.1, 0xda9d5c, 0.2);
   const lightPool = spot(0, 0, 0, 0xffb473, 0, 6.2);
@@ -2103,7 +2652,7 @@ export function build(scene: T.Scene, deck: Deck) {
           );
       }
       prop(
-        index ? "portable_generator" : "barrel_stove",
+        "barrel_stove",
         x - s * 0.69,
         fieldHeight(r - 0.69, q + 1.5) - 0.06,
         z + 1.5,
@@ -2130,6 +2679,15 @@ export function build(scene: T.Scene, deck: Deck) {
         black,
         "#f1d7a0",
         handed,
+      );
+      glow(
+        ground,
+        x - s * 1.135,
+        fieldHeight(r - 0.69, q + 1.5) + 0.45,
+        z + 1.5,
+        1.7,
+        0xff741c,
+        0.63,
       );
       record(
         (index ? 6 : 4) + Number(B),
@@ -2217,16 +2775,7 @@ export function build(scene: T.Scene, deck: Deck) {
     glow(ground, x - s * 0.98, y + 2.192, z, 1.26, 0xff9933, 0.54);
     box(x - s * 0.77, y + 2.32, z, 0.204, 0.062, 0.67, amber);
   }
-  for (const [r, q] of [
-    [18, 1],
-    [23, -0.78],
-    [27, -1.16],
-    [37, -2],
-    [44, 2.92],
-    [57, 1.58],
-    [65, -0.7],
-    [71, 1.74],
-  ]) {
+  for (const [r, q] of flags(deck)) {
     const y = fieldHeight(r, q);
     cyl(s * r, y + 0.512, ez + q, 0.029, 1.3, rust);
     cyl(s * r, y + 1.048, ez + q, 0.037, 0.082, amber);
@@ -2260,12 +2809,20 @@ export function build(scene: T.Scene, deck: Deck) {
       fieldHeight(f.hunter, f.offset),
       ez + f.offset,
     );
-    hunter.rotation.y = Math.atan2(
-      x - hunter.position.x,
-      z - hunter.position.z,
-    );
-    hunter.rotation.z = slow ? 0 : 0.044 * Math.sin(t * 0.006);
-    storm.position.y = slow ? -5 : -9 + ((t * 0.00067) % 5);
+    const charge = t < f.charge,
+      moving = charge || t < f.trail || B || t - f.distract < 16000;
+    if (moving)
+      hunter.rotation.y = Math.atan2(
+        x - hunter.position.x,
+        z - hunter.position.z,
+      );
+    hunter.rotation.z =
+      slow || !moving
+        ? 0
+        : (charge ? 0.111 : 0.038) * Math.sin(t * (charge ? 0.025 : 0.007));
+    hunter.rotation.x = charge ? 0.249 : 0;
+    storm.position.x = slow ? 0 : 6 * Math.sin(t * 0.00055);
+    storm.position.y = slow ? -5 : -4 - ((t * 0.0011) % 5);
     storm.position.z = slow ? 0 : 8 * Math.sin(t * 0.00031);
     const [a, b] = stations.reduce(
       (best, v) =>
@@ -2277,7 +2834,11 @@ export function build(scene: T.Scene, deck: Deck) {
     );
     lightPool.position.set(s * (a - 1.36), fieldHeight(a, b) + 2.15, ez + b);
     shimmer.position.copy(lightPool.position);
-    lightPool.intensity = ground.visible ? 8 : 0;
+    lightPool.intensity = ground.visible
+      ? slow
+        ? 8
+        : 8 + Math.sin(t * 0.019) * 0.49 + 0.34 * Math.cos(t * 0.033)
+      : 0;
   });
 
   // A hand-laid line disappears under the cliff. Roof and side walls share one continuous shell.
@@ -2356,13 +2917,10 @@ export function build(scene: T.Scene, deck: Deck) {
   crag(ground, s * 60, -0.5, ez - 61, 11, 9, 5, glacier, 0.06);
   const cord: T.Vector3[] = [];
   for (let j = 0; j < 178; j++) {
-    const q = 3 - j * 0.334,
-      r =
-        (q > -14 ? 60 - 0.423 * (q + 14) : tunnelAxis(q)) +
-        0.46 * Math.sin(q * 0.9);
+    const { r, q, stake } = cableAt(deck, j);
     cord.push(new T.Vector3(s * r, fieldHeight(r, q) + 0.054, ez + q));
     if (j % 24 === 0 && j > 12) {
-      const a = q < -16 ? tunnelAxis(q) - 2.15 : r - 0.73;
+      const a = stake;
       cyl(s * a, fieldHeight(a, q) + 0.42, ez + q, 0.028, 1.25, black);
       ball(s * a, fieldHeight(a, q) + 1.01, ez + q, 0.083, red);
       glow(
@@ -2377,11 +2935,15 @@ export function build(scene: T.Scene, deck: Deck) {
     }
   }
   put(
-    new T.TubeGeometry(new T.CatmullRomCurve3(cord), 285, 0.047, 8, false),
-    new T.MeshStandardMaterial({ color: 0x9c2116, emissive: 0x300300 }),
+    new T.TubeGeometry(new T.CatmullRomCurve3(cord), 400, 0.061, 8, false),
+    new T.MeshStandardMaterial({ color: 0x9c2116, emissive: 0x841108 }),
     0,
     0,
     0,
+    0,
+    0,
+    0,
+    true,
   );
   const hutX = s * tunnelAxis(-55),
     hutZ = ez - 55.3,
@@ -2391,64 +2953,57 @@ export function build(scene: T.Scene, deck: Deck) {
     box(hutX + i * 0.63, hutY + 1.39, hutZ - 0.087, 0.056, 3.7, 0.193, steel);
   box(hutX, hutY + 0.392, hutZ + 0.26, 3.21, 0.86, 0.83, wood, 0.038);
   box(hutX, hutY + 0.82, hutZ + 0.32, 3.37, 0.058, 0.93, steel);
-  record(8, hutX, hutY + 1.39, hutZ + 0.09, 0, "ROSTER");
+  const chartMap = new T.CanvasTexture(gaiaChart());
+  chartMap.colorSpace = T.SRGBColorSpace;
+  chartMap.anisotropy = 4;
+  box(hutX, hutY + 2.127, hutZ + 0.049, 4.54, 2.63, 0.097, steel);
+  put(
+    new T.PlaneGeometry(4.35, 2.47),
+    new T.MeshBasicMaterial({ map: chartMap }),
+    hutX,
+    hutY + 2.14,
+    hutZ + 0.114,
+  );
   for (const k of [-1, 1]) {
-    const cup = put(
-      new T.CylinderGeometry(0.086, 0.068, 0.171, 24),
-      cream,
-      hutX + k * 0.64,
-      hutY + 0.939,
-      hutZ + 0.59,
-      0,
-      0,
-      0,
-      true,
-    );
-    const handle = put(
-      new T.TorusGeometry(0.049, 0.009, 8, 24),
-      cream,
-      hutX + k * 0.64 - 0.084,
-      hutY + 0.939,
-      hutZ + 0.59,
-      0,
-      0,
-      0,
-      true,
-    );
-    changes.push((g) => {
-      cup.visible = handle.visible = !g.records[8];
-    });
     prop(
       "old_military_crate",
-      hutX + 2.3 * k,
-      hutY - 0.11,
+      hutX + k * 2.3,
+      fieldHeight(Math.abs(hutX + k * 2.3), -53.91),
       hutZ + 1.39,
-      1.18,
-      k * 0.22,
+      1.4,
+      0,
       ground,
     );
+    box(hutX + k * 2.322, hutY + 2, hutZ + 0.126, 0.074, 2.64, 0.09, deckGlass);
+    const x = hutX + k * 0.209;
+    cyl(x, hutY + 1.084, hutZ + 0.45, 0.176, 0.111, black, "z");
+    cyl(x, hutY + 1.084, hutZ + 0.514, 0.139, 0.02, steel, "z");
+    cyl(x, hutY + 1.084, hutZ + 0.539, 0.038, 0.033, black, "z");
+    for (let j = 0; j < 3; j++)
+      cyl(
+        x + 0.086 * Math.cos(j * 2.094),
+        hutY + 1.084 + 0.086 * Math.sin(j * 2.094),
+        hutZ + 0.531,
+        0.039,
+        0.031,
+        black,
+        "z",
+      );
+    glow(ground, hutX + k * 2.32, hutY + 2.4, hutZ + 0.17, 2, 0xffb474, 0.18);
   }
+  box(hutX, hutY + 1.064, hutZ + 0.336, 1.05, 0.425, 0.127, surface.green);
   ink(
-    "EREBUS    /    WINTER CREW",
-    hutX,
-    hutY + 2.18,
-    hutZ + 0.09,
-    2.46,
-    0.18,
+    "JONAS  /  ORIGINAL",
+    hutX + 0.956,
+    hutY + 0.704,
+    hutZ + 0.701,
+    0.789,
+    0.114,
     black,
-    "#c0bf98",
-  );
-  prop(
-    "hanging_industrial_lamp",
-    hutX,
-    hutY + 2.56,
-    hutZ + 1.26,
-    0.71,
+    "#eac088",
     0,
-    ground,
-    true,
   );
-  glow(ground, hutX, hutY + 2.56, hutZ + 1.26, 2.3, 0xff8b43, 0.53);
+  hit("file8", hutX, hutY + 1.64, hutZ + 0.49, 4.39, 2.61);
   const enter = lit("#ecd9a5");
   for (const k of [-1, 1]) {
     const x = s * 60 + k * 2.58;
@@ -2457,7 +3012,7 @@ export function build(scene: T.Scene, deck: Deck) {
     glow(ground, x, -0.73, ez - 13.45, 1.51, 0xed321b, 0.81);
   }
   ink(
-    "03   /   CREW QUARTERS",
+    "D–6     /     OBSERVATORY",
     s * 60,
     -0.67,
     ez - 13.43,
@@ -2485,12 +3040,14 @@ export function build(scene: T.Scene, deck: Deck) {
       const depth = Math.min(1, (-q - 17) / 8);
       sky.intensity *= 1 - depth * 0.93;
       fill.intensity *= 1 - depth * 0.971;
-      scene.environmentIntensity = 0.103 - 0.092 * depth;
+      scene.environmentIntensity = 0.092 - 0.086 * depth;
       fog.color.lerp(new T.Color(0x081722), depth);
       lightPool.position.copy(pointer.position);
       lightPool.intensity = slow ? 5 : 5 + 0.95 * Math.sin(t * 0.014);
       shimmer.position.copy(lightPool.position);
-    } else scene.environmentIntensity = 0.103;
+    } else
+      scene.environmentIntensity =
+        Math.abs(x) > 2 && g.hatch[deck] ? 0.092 : 0.035;
   });
 
   const flakes = new Float32Array(4500);
@@ -2548,16 +3105,28 @@ export function build(scene: T.Scene, deck: Deck) {
   scene.fog = fog;
   function frame(g: Game, t: number, slow: boolean) {
     crew(g, t);
-    lamp.intensity = g.suit[deck].torch ? 24 : 0;
+    const suit = g.suit[deck];
+    const flicker =
+      slow || !suit.damage
+        ? 1
+        : 0.94 +
+          0.06 * Math.sin(0.064 * t) -
+          0.78 * Math.pow(Math.max(0, Math.cos(t * 0.009)), 48);
+    lamp.intensity = suit.torch ? (46 - suit.damage * 0.29) * flicker : 0;
+    dustCone.visible = lamp.intensity > 0;
+    dustCone.material.opacity = 0.013 * flicker;
     lamp.shadow.autoUpdate = lamp.intensity > 0;
 
-    fill.intensity = g.balance === 3 && !B ? 1.08 : 0.19;
-    sky.intensity = g.balance === 3 ? (B ? 0.53 : 0.89) : 0.38;
+    const exposed = !!g.hatch[deck] && Math.abs(g.pose[deck][0]) > 1.7;
+    fill.intensity = exposed ? (B ? 0.69 : 1.43) : 0;
+    sky.intensity = 0.065;
+    sky.color.set(exposed ? 0xc1e3ff : 0x899cb2);
+    fill.color.set(B ? 0x9fc8f6 : 0xdce9ec);
     const cold = !!g.wake,
-      out = g.balance === 3,
+      out = g.balance === 2,
       pass = route(g),
       flash = t - g.beam < 2000;
-    warm.intensity = g.power ? 1.47 : 10;
+
     bay.color.set(cold && !g.clear ? 0xff2718 : 0xffb46a);
     alarm.intensity =
       (cold && !g.clear) || (g.sealed && !out)
@@ -2578,10 +3147,10 @@ export function build(scene: T.Scene, deck: Deck) {
     bird.position.x = (pass.bird - 1) * 3.45;
     bird.position.z =
       -10 +
-      (g.leg === 1 && g.drift && !flash
+      (g.met && !g.leg && g.drift && !flash
         ? Math.min(5, (t - g.drift) * 0.00038)
         : 0);
-    bird2.visible = g.leg === 1;
+    bird2.visible = !!g.met && !g.leg;
     reef.position.x = (pass.rock - 1) * 3.5;
     reef.visible = flash;
     search.intensity = flash ? 65 : 0;
@@ -2630,6 +3199,7 @@ export function build(scene: T.Scene, deck: Deck) {
   return {
     frame,
     hits,
+    cone: dustCone,
     lamp,
     dispose() {
       surface.dispose();

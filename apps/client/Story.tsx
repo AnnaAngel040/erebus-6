@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import lines from "../../packages/lines.json";
 import type { Game, Deck } from "../../packages/game";
+import { reply } from "../../packages/field";
 import { speak, stopSpeech } from "./audio";
 
 export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
@@ -22,29 +23,38 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
   add(g.comms, "fault");
   add(g.comms, "siphon", 4300, 5500);
   add(g.comms, "pull", 9900, 8200);
-  add(g.sun, "sun", 0, 5500);
-  add(g.fix, "gate");
-  add(g.fix, "jonas", 3350, 5600);
-  add(g.met, "meet");
-  add(g.met, "meet2", 4650);
+  add(g.sun, "sun", 0, 4250);
+  add(g.chart, "gate");
+  add(g.chart, "jonas", 3350, 5600);
+  add(g.met, "meet", 0, 2400);
+  add(g.met, "meet2", 2400, 5300);
+  add(g.met, "tape", 7800, 6500);
+  add(g.met, "reaction", 14300, 3700);
   if (g.leg === 1) {
-    add(g.legAt, "tape", 0, 4900);
-    add(g.legAt, "reaction", 4900, 4100);
-  }
-  if (g.leg === 2) {
     add(g.legAt, "shock", 0, 4800);
     add(g.legAt, "rush", 4800, 5900);
   }
   if (g.sealed) add(Math.max(g.sealed, g.legAt + 10700), "lamp", 0, 5700);
-  if (g.balance === 3) add(g.balanceAt, "ground", 0, 7300);
+  if (g.balance === 2) add(g.balanceAt, "ground", 0, 7300);
   add(g.split, "trees", 0, 5400);
   add(g.split, "cliffs", 5500, 5300);
   add(g.records[0], "chartroom", 0, 6200);
   add(g.records[1], "core", 0, 5200);
-  add(g.records[d === "A" ? 4 : 5], "echo", 400, 7200);
-  add(g.records[d === "A" ? 6 : 7], "sundial", 150, 6500);
-  add(g.records[8], "roster", 0, 5300);
-  add(g.end, "signal", 0, 4800);
+  add(
+    g.records[d === "A" ? 4 : 5],
+    d === "A" ? "shelterA" : "shelterB",
+    400,
+    7200,
+  );
+  add(
+    g.records[d === "A" ? 6 : 7],
+    d === "A" ? "sundial" : "bleed",
+    150,
+    d === "A" ? 6500 : 10200,
+  );
+  if (g.records[8] && t - g.records[8] < 18600) cues.length = 0;
+  add(g.records[8], "jonasFinal", 0, 18600);
+  add(g.end, reply(g), 0, 4800);
   const [at, id, length] = cues.sort((a, b) => b[0] - a[0])[0] || [
     0,
     "holiday",

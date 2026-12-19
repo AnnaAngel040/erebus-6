@@ -13,6 +13,8 @@ let prev: Game | undefined,
   next = 0,
   beat = 0,
   creak = 0,
+  pursuit = 0,
+  sonar = 0,
   alerted = 0;
 export function volume(v: number) {
   if (master) master.gain.setTargetAtTime(v, ctx.currentTime, 0.04);
@@ -149,7 +151,47 @@ export function sound(g: Game | undefined, d: Deck) {
       tone(228, 66, 2.15, 0.09, "triangle", master, 0.17, -0.5);
       impact(0.27);
     }
-    if (f.rescue !== old.rescue && f.rescue) impact(1.5);
+    if (f.rescue !== old.rescue && f.rescue) {
+      impact(1.48);
+      tone(137, 26, 2.18, 0.16);
+      if (f.cause !== "Hypothermia") tone(724, 103, 0.64, 0.082, "triangle");
+    }
+    if (g.outside[d]) {
+      const [x, z, yaw] = g.pose[d],
+        hx = f.hunter * (b ? -1 : 1) - x,
+        hz = (b ? 15 : 10) + f.offset - z;
+      const dist = Math.hypot(hx, hz),
+        pan = Math.max(
+          -1,
+          Math.min(
+            1,
+            (hx * Math.cos(yaw) - hz * Math.sin(yaw)) / Math.max(1, dist),
+          ),
+        );
+      const strength = 0.21 * Math.max(0, 1 - dist / 27);
+      if (f.charge > t && f.charge !== old.charge) {
+        tone(349, 1376, 0.49, 0.092, "triangle", master, 0, pan);
+        tone(1203, 319, 0.68, 0.065, "triangle", master, 0.36, pan);
+      }
+      if (
+        c > pursuit &&
+        strength > 0 &&
+        (f.trail > t || b || f.distract + 16000 > t) &&
+        Math.hypot(f.hunter - old.hunter, f.offset - old.offset) > 0.01
+      ) {
+        pursuit = c + (f.charge > t ? 0.31 : 0.79);
+        tone(112, 32, 0.214, strength, "sine", master, 0, pan);
+        tone(298, 81, 0.14, strength * 0.22, "triangle", master, 0.093, pan);
+        if (dist < 11) impact(0.152);
+      }
+      if (b && c > sonar) {
+        sonar = c + 19 + Math.random() * 12;
+        tone(664, 661, 1.17, 0.036, "sine", master, 0, -0.41);
+        tone(655, 632, 1.6, 0.017, "sine", master, 1.04, 0.34);
+        tone(89, 32, 5.4, 0.15, "sine", master, 1.66, -0.24);
+        tone(122, 61, 4.1, 0.052, "triangle", master, 2.21, 0.19);
+      }
+    }
     if (f.torch !== old.torch) click();
     if (
       g.outside[d] &&
@@ -165,7 +207,7 @@ export function sound(g: Game | undefined, d: Deck) {
 
     if (prev.wake !== g.wake && g.wake) impact(1.8);
     if (prev.crash !== g.crash) impact(1);
-    if (prev.leg !== 2 && g.leg === 2) {
+    if (prev.leg !== 1 && g.leg === 1) {
       impact(2);
       tone(126, 45, 2.1, 0.11);
     }
@@ -173,7 +215,7 @@ export function sound(g: Game | undefined, d: Deck) {
       tone(410, 270, 0.21, 0.07, "triangle");
       tone(614, 510, 0.16, 0.06, "sine", master, 0.15);
     }
-    if (prev.balance !== g.balance && g.balance === 3) {
+    if (prev.balance !== g.balance && g.balance === 2) {
       tone(196, 196, 2, 0.07);
       tone(294, 294, 2.2, 0.05, "sine", master, 0.22);
     }
@@ -182,16 +224,12 @@ export function sound(g: Game | undefined, d: Deck) {
       tone(88, 29, 5, 0.4);
       tone(142, 38, 4, 0.24, "triangle", master, 0.5);
     }
-    if (prev.balance !== 3 && g.balance === 3) impact(3);
+    if (prev.balance !== 2 && g.balance === 2) impact(3);
     if (prev.sealed !== g.sealed && g.sealed) impact(0.8);
     if (g.end && t >= g.end + 4690 && lastAge !== g.end) {
       lastAge = g.end;
       impact(0.38);
       tone(960, 80, 0.21, 0.2, "sawtooth");
-    }
-    if (prev.purge < 50 && g.purge >= 50) {
-      impact(2);
-      tone(49, 108, 2.4, 0.19);
     }
     if (prev.sun !== g.sun) {
       tone(47, 53, 5, 0.18);

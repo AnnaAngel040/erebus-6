@@ -1,7 +1,11 @@
-import { floorAt, walk, guide } from "../../packages/ship";
+import { worlds } from "../../packages/collision";
+import { floorAt } from "../../packages/ship";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import {
+  ACESFilmicToneMapping,
+  Box3Helper,
+  Group,
   PCFShadowMap,
   PMREMGenerator,
   Raycaster,
@@ -48,9 +52,21 @@ function Controls(props: Props) {
     let spawn = 0;
     let sent = "",
       sentAt = 0,
-      wasDown = false;
+      debug = false,
+      debugKey = "";
+    const wire = new Group();
+    scene.add(wire);
+    const world = worlds[deck];
+    function clean() {
+      for (const o of wire.children) {
+        const helper = o as Box3Helper;
+        helper.dispose();
+      }
+      wire.clear();
+    }
     const ray = new Raycaster(),
       mouse = new Vector2();
+    let rendezvous = 0;
     function pick(e?: PointerEvent) {
       const b = el.getBoundingClientRect();
       if (!e) mouse.set(0, 0);
@@ -65,22 +81,13 @@ function Controls(props: Props) {
       latest.current.hover(over);
       el.style.cursor = over ? "pointer" : "grab";
     }
-    function focus() {
-      yaw = guide(useWire.getState().game!, deck).yaw;
-      pitch = -0.26;
-      over = "";
-      latest.current.hover("");
-    }
     function start(e: PointerEvent) {
       if (latest.current.paused) return;
       el.setPointerCapture(e.pointerId);
       pick(e);
       px = e.clientX;
       py = e.clientY;
-      if (e.button === 2) {
-        focus();
-        return;
-      }
+      if (e.button !== 0) return;
       down = true;
       held = over;
       last = 0;
@@ -90,7 +97,7 @@ function Controls(props: Props) {
       if (down) {
         if (Math.abs(px - e.clientX) + Math.abs(py - e.clientY) > 3)
           drag = true;
-        if (drag && ["trim", "duct", "helm"].includes(held)) {
+        if (drag && ["duct"].includes(held)) {
           const dx = e.clientX - px + py - e.clientY;
           const unit = held === "duct" ? 33 : held === "helm" ? 3 : 7;
           if (Math.abs(dx) >= unit && now() - last > 72) {
@@ -124,21 +131,26 @@ function Controls(props: Props) {
       if (drag && !latest.current.paused) pick(e);
       if (!drag && down && !latest.current.paused) {
         pick(e);
-        if (over === "meter") focus();
-        else if (over) latest.current.onUse(over);
+        if (over) latest.current.onUse(over);
       }
       down = drag = false;
       held = "";
     }
     function press(e: KeyboardEvent) {
       if (latest.current.paused || e.target instanceof HTMLInputElement) return;
+      if (e.code === "F9" && !e.repeat) {
+        e.preventDefault();
+        debug = !debug;
+        debugKey = "";
+        wire.visible = debug;
+        return;
+      }
       keys.add(e.code);
       if (e.repeat) return;
 
       if (e.code === "KeyE") {
         if (!over) pick();
-        if (over === "meter") focus();
-        else if (over) latest.current.onUse(over);
+        if (over) latest.current.onUse(over);
       }
     }
     function lift(e: KeyboardEvent) {
@@ -148,7 +160,7 @@ function Controls(props: Props) {
     function scroll(e: WheelEvent) {
       if (
         !latest.current.paused &&
-        ["trim", "duct", "helm"].includes(over) &&
+        ["duct"].includes(over) &&
         now() - last > 74
       ) {
         latest.current.onUse(over, e.deltaY > 0 ? -1 : 1);
@@ -190,47 +202,68 @@ function Controls(props: Props) {
         camera.position.set(x, floorAt(x, z) + 1.53, z);
       }
       if (p.paused) release();
-      if (g.met && t - g.met < 3200) {
-        const other = g.pose[deck === "A" ? "B" : "A"];
-        yaw = Math.atan2(x - other[0], z - other[1]);
+      const stateKey = [
+        !!g.wake,
+        !!g.clear,
+        !!g.shared,
+        !!g.sealed,
+        !!g.hatch.A,
+        !!g.hatch.B,
+      ].join();
+      if (debug && debugKey !== stateKey) {
+        clean();
+        debugKey = stateKey;
+        for (const ob of world.active(g)) {
+          const h = new Box3Helper(
+            ob.box,
+            ob.active ? 0xff5333 : ob.cover ? 0xffba44 : 0x66ffdc,
+          );
+          for (const m of Array.isArray(h.material)
+            ? h.material
+            : [h.material]) {
+            m.depthTest = false;
+            m.transparent = true;
+            m.opacity = ob.active ? 0.96 : 0.42;
+          }
+          h.renderOrder = 100;
+          wire.add(h);
+        }
+      }
+      const crouch = keys.has("KeyC") || keys.has("ControlLeft");
+      const running = !crouch && keys.has("ShiftLeft");
+      if (g.met && rendezvous !== g.met && t - g.met < 1500) {
+        // Turn once at the reunion and release the old movement keys. Keep mouse look responsive.
+        rendezvous = g.met;
+        release();
+        const partner = g.pose[deck === "A" ? "B" : "A"];
+        yaw = Math.atan2(x - partner[0], z - partner[1]);
         pitch = -0.08;
       }
       const v =
-          Math.min(0.08, dt) * (downB ? 0 : keys.has("ShiftLeft") ? 4.4 : 2.05),
+          Math.min(0.08, dt) *
+          (downB || p.paused ? 0 : crouch ? 1.06 : running ? 4.4 : 2.05),
         side = +keys.has("KeyD") - +keys.has("KeyA"),
         forward = +keys.has("KeyW") - +keys.has("KeyS");
       let dx = v * (Math.cos(yaw) * side - Math.sin(yaw) * forward),
         dz = -v * (Math.sin(yaw) * side + Math.cos(yaw) * forward);
-      if (keys.has("KeyG") && !downB && (!g.met || t - g.met > 3200)) {
-        const a = guide(
-          { ...g, pose: { ...g.pose, [deck]: [x, z, yaw] } },
-          deck,
-        );
-        if (a.distance > 0.08) yaw = a.yaw;
-        pitch = -0.26;
-        dx = -Math.sin(yaw) * Math.min(a.step, v);
-        dz = -Math.cos(yaw) * Math.min(a.step, v);
-      }
-      if (walk(g, deck, x + dx, z)) x += dx;
-      if (walk(g, deck, x, z + dz)) z += dz;
+      const scale = side && forward ? Math.SQRT1_2 : 1;
+      [x, z] = world.move(g, x, z, dx * scale, dz * scale);
       if (!downB && !p.paused && t - sentAt > 120) {
         const pose = [x, z, Math.atan2(Math.sin(yaw), Math.cos(yaw))].map(
           (n) => Math.round(n * 100) / 100,
         );
-        if (pose.join() !== sent || t - sentAt > 10000) {
-          position(
-            pose,
-            keys.has("ShiftLeft") && !!(side || forward || keys.has("KeyG")),
-          );
-          sent = pose.join();
+        const mode = crouch ? 2 : running && (side || forward) ? 1 : 0;
+        if (pose.join() + "/" + mode !== sent || t - sentAt > 10000) {
+          position(pose, mode);
+          sent = pose.join() + "/" + mode;
           sentAt = t;
         }
       }
       const impact = Math.max(
         g.wake,
         g.crash,
-        g.leg === 2 ? g.legAt : 0,
-        g.balance === 3 ? g.balanceAt : 0,
+        g.leg === 1 ? g.legAt : 0,
+        g.balance === 2 ? g.balanceAt : 0,
       );
       const shake = slow
         ? 0
@@ -246,7 +279,7 @@ function Controls(props: Props) {
         new Vector3(
           x,
           floorAt(x, z) +
-            (downB ? 0.42 : 1.53) +
+            (downB ? 0.42 : crouch ? 0.93 : 1.53) +
             look * 0.32 +
             (slow
               ? 0
@@ -258,6 +291,8 @@ function Controls(props: Props) {
         ),
         slow ? 1 : 1 - Math.exp(-dt * 13),
       );
+      camera.position.x = x;
+      camera.position.z = z;
       camera.rotation.set(
         pitch +
           look * 0.36 +
@@ -275,10 +310,7 @@ function Controls(props: Props) {
         downB ? -0.26 : shake,
         "YXZ",
       );
-      if (
-        !p.paused &&
-        (side || forward || keys.has("KeyG") || (drag && !held))
-      ) {
+      if (!p.paused && (side || forward || (drag && !held))) {
         camera.updateMatrixWorld();
         pick();
       }
@@ -289,8 +321,12 @@ function Controls(props: Props) {
         .copy(camera.position)
         .add(new Vector3(0, 0, -5).applyQuaternion(camera.quaternion));
       room.frame(g, t, slow);
+      room.cone.position.copy(room.lamp.position);
+      room.cone.quaternion.copy(camera.quaternion);
     };
     return () => {
+      clean();
+      scene.remove(wire);
       room.dispose();
       scene.environment = null;
       reflections.dispose();
@@ -315,7 +351,11 @@ export default function Deck(props: Props) {
       shadows={{ type: PCFShadowMap }}
       camera={{ fov: 62, near: 0.045, far: 170 }}
       dpr={[0.72, 1.16]}
-      gl={{ antialias: true }}
+      gl={{
+        antialias: true,
+        toneMapping: ACESFilmicToneMapping,
+        toneMappingExposure: 1.21,
+      }}
     >
       <Controls {...props} />
       <Film />

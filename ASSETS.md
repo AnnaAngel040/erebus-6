@@ -1,6 +1,6 @@
 # Erebus art sources
 
-The following assets come from [Poly Haven](https://polyhaven.com/license) under CC0. The glTF props are packed as GLB with reduced texture resolution for web delivery. Materials use 1K colour and OpenGL normal maps.
+The following assets come from [Poly Haven](https://polyhaven.com/license) under CC0. The glTF props are packed as GLB with reduced texture resolution for web delivery. Materials use 1K colour, OpenGL normal and roughness maps.
 
 ## Props
 
@@ -27,6 +27,7 @@ The following assets come from [Poly Haven](https://polyhaven.com/license) under
 - [denim_fabric](https://polyhaven.com/a/denim_fabric)
 - [green_metal_rust](https://polyhaven.com/a/green_metal_rust)
 - [metal_grate_rusty](https://polyhaven.com/a/metal_grate_rusty)
+- [brown_mud](https://polyhaven.com/a/brown_mud)
 - [metal_plate_02](https://polyhaven.com/a/metal_plate_02)
 - [rock_face_03](https://polyhaven.com/a/rock_face_03)
 - [rusty_painted_metal](https://polyhaven.com/a/rusty_painted_metal)

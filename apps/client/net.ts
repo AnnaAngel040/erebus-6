@@ -19,9 +19,9 @@ let ws: WebSocket | undefined,
   retry = 0,
   latest = 0;
 export const now = () => Date.now() + delta;
-export function position(pose: number[], running = false) {
+export function position(pose: number[], mode = 0) {
   if (ws?.readyState === 1)
-    ws.send(JSON.stringify({ op: "pose", pose, value: Number(running) }));
+    ws.send(JSON.stringify({ op: "pose", pose, value: mode }));
 }
 export function send(op: Op, message?: string) {
   if (ws?.readyState === 1) ws.send(JSON.stringify({ op, message }));
