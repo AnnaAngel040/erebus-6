@@ -1,0 +1,91 @@
+{
+  "holiday": [
+    "Cabin OS",
+    "Happy Christmas, Erebus Six. Midnight sample due. Two contractors on watch."
+  ],
+  "maren": [
+    "Maren",
+    "Ellis, you still awake down there? They owe us double for Christmas Eve."
+  ],
+  "ellis": [
+    "Ellis",
+    "I put a card by your coffee. Read it before you sign off."
+  ],
+  "shelf": [
+    "Ellis",
+    "Maren, the Ross shelf just split. Why are we speeding up?"
+  ],
+  "lock": [
+    "Directorate–6",
+    "Breach zero four. Remote lock accepted. Pressure loss imminent."
+  ],
+  "seal": [
+    "Directorate–6",
+    "Containment sealed. Halon in Engineering. Crew member down."
+  ],
+  "rescue": [
+    "Maren",
+    "Ellis? Can you hear me? Ring the bell. I'll get you air."
+  ],
+  "breath": ["Ellis", "Can't get up. I can reach the bell."],
+  "air": ["Ellis", "Air's coming through. Need to steady the flow."],
+  "cable": [
+    "Maren",
+    "The phone wire's torn. Spare cables in the passage by the stairs."
+  ],
+  "fault": [
+    "Cabin OS",
+    "Position invalid. Latitude exceeds ninety degrees south."
+  ],
+  "siphon": [
+    "Ellis",
+    "The lock came from Directorate Six at twenty-three thirty-eight. They knew the shelf would break."
+  ],
+  "pull": [
+    "Maren",
+    "An Aether siphon. Earth's losing pressure into Atlas. That's what knocked us out and dragged us south."
+  ],
+  "sun": [
+    "Ellis",
+    "That's our Moon behind us. But that second sun... Maren, it's white."
+  ],
+  "gate": ["Directorate–6", "Sentinel's Gate. Transit unauthorized."],
+  "jonas": [
+    "Maren",
+    "That's Jonas's handwriting. He was on Survey Three. They told me he never got through."
+  ],
+  "meet": [
+    "Ellis",
+    "You're real. I thought I heard you behind that door while I was out."
+  ],
+  "meet2": [
+    "Maren",
+    "I was on the bridge the whole time. Come on. Take the wheel."
+  ],
+  "tape": [
+    "Survey 03",
+    "We left the spotlight on... they're taller than men... they stood like statues until the beam hit them"
+  ],
+  "reaction": ["Ellis", "Sentinel penguins. Jonas was right. Cut the light!"],
+  "shock": [
+    "Cabin OS",
+    "Aether twenty-one percent. Azoth rising. Ballast manifold rupture."
+  ],
+  "rush": [
+    "Maren",
+    "Ellis, get below! Under twenty-five percent the Azoth bends everything. Even our voices."
+  ],
+  "lamp": [
+    "Ellis",
+    "The door's jammed again. Flash the wired lamp. I'll trust that over the radio."
+  ],
+  "ground": [
+    "Cabin OS",
+    "Grounded outside Breach zero four. Aether twelve percent. Exterior pressure equalized. Manual exit unlocked."
+  ],
+  "trees": ["Maren", "Ellis... are you seeing these trees? The ice is gone—"],
+  "cliffs": [
+    "Ellis",
+    "What trees?! Maren, there's nothing here but black cliffs and something under the hull—"
+  ]
+}

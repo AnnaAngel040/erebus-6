@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "test": "tsx --test tests/*.test.ts",
     "synth": "npm run build && cdk synth --quiet",
-    "deploy": "npm run build && cdk deploy",
+    "polly": "node apps/server/polly.mjs",
+    "deploy": "npm run polly && npm run build && cdk deploy",
     "share": "node share.mjs"
   },
   "keywords": [],
@@ -15,7 +16,9 @@
   "type": "module",
   "dependencies": {
     "@aws-sdk/client-apigatewaymanagementapi": "^3.1194.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1194.0",
     "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/client-polly": "^3.1194.0",
     "@aws-sdk/lib-dynamodb": "^3.1194.0",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",

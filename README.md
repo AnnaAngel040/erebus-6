@@ -1,31 +1,27 @@
-# R/V Erebus–6 • Night Watch
+# Beyond the Ice Wall • R/V Erebus–6
 
-A two-player maritime horror game for desktop browsers. The opening starts on Christmas Eve and ends with a sealed bridge, a contaminated engineering compartment and a missing intercom. The current build covers the rescue, finding the ship’s position, crossing the ice and stabilizing the ship at the gate. Solo play is deferred.
+A desktop co-op horror game. Maren and Ellis are research contractors on Christmas Eve watch. The vessel has a wheelhouse, two stair runs, midship passage, machinery bay, two weather decks and two ramps. Both players move in the same coordinate system. A second player can join from a different network via a public deployment or temporary tunnel.
 
-## Play together
+## Boarding
 
-Use Chrome or Edge with WebGL 2 and sound enabled. Choose **Host Expedition**, send the invitation to your partner and wait for them to connect to Deck B. A six-character room code works too. Both players select **I’m ready** before Deck A can begin. Anyone holding the invitation can claim the second seat until it fills.
+Host an expedition and copy the invite for Ellis, or choose Solo before the second seat is occupied. Both crew ready up. Maren begins the watch. The opening lasts 27–30 seconds and runs even if you ignore the sample. The blackout places the crew at their emergency stations. From there every deck change is on foot.
 
-Both players click through each story beat. Drag to look, use WASD to walk, and drag knobs or scroll over them. Hover over a control for its label. Click levers and jacks. Right-click to return to the workbench, or face forward on the shared bridge. Press Tab to fold or unfold the watch checklist. Escape opens preferences while the session continues. Refresh in the same tab to reclaim your seat. If you lose the tab and its private token, start a new room.
+WASD moves, Shift runs, drag looks around, right-click faces the current destination, and holding G follows the route on foot. Release G to stop. Click or aim and press E for a control. Drag or scroll on dials. Tab folds the checklist. Escape opens settings. The game clock continues. Refresh the same tab to reclaim a seat.
 
-## Voice and privacy
+## Voice and radio
 
-After the intercom is patched, hold T to transmit. Grant microphone access when prompted and hold T again if necessary. Release T or switch away from the window to stop the capture. Headphones help. Press Enter for the text fallback. A browser requires HTTPS or localhost for microphone access.
+Hold T to speak after repairing the intercom. Press Enter to type. Use headphones. Browser microphone access requires HTTPS or localhost. Audio passes through the room server in short packets without recording or end-to-end encryption. Only the last five typed messages are retained in the game state. Invitations, message content and test voice should be treated as private only to the extent you trust the server and guest. Never put secrets in chat.
 
-The game relays mono audio in 100 ms chunks over its existing WebSocket to the other occupied seat. This avoids a separate peer-to-peer connection. Audio passes through the server and is not end-to-end encrypted. The application does not record voice or add it to saved room state. It keeps the last five typed messages in the session. Never enable request-body logging for the voice route. On the shared bridge, the other operator’s avatar follows their movement. Space waves. No webcam is used.
+The Lambda deployment sends Maren’s typed and quick-call dialogue to Bedrock during the pressure emergency. In solo, Bedrock can also answer earlier typed dialogue as Ellis. Live microphone audio never goes to the model. The local server uses authored speech, deterministic interference and a scripted crew partner. The game is playable offline on localhost without AWS.
 
-<details>
-<summary>Walkthrough for testers · spoilers</summary>
+<details><summary>Playtest guide • spoilers</summary>
 
-1. B rings the bell with Space. A counts the rings and selects the matching vent below the left gauge. Pull the power lever once to disconnect the cabins, then again to start the exhaust fan. A can request a repeat with Space.
-2. Both players drag their airflow dials until the needles are in the green bands. At 50% the bands move. Hold both in green again until the air clears.
-3. Walk left to the spare cable cabinet on each deck. Press E to take a cable and right-click to return. Each deck has a different broken jack. Choose a green jack on the right. Your partner’s number appears on the clipboard and console. Use the number that works for both.
-4. After the compass fails, B opens the scope with R. Turn with the arrow keys or drag. Use Shift with arrows or scroll for fine adjustment. Center the Moon and Sun separately and press Space for each. Give both numbers to A.
-5. A clicks the pencil note, subtracts 180 from the Moon reading, adds the Sun and divides by two. Turn COURSE with the dial or arrow keys and click LOCK. Both players click the map button to open the door.
-6. On the shared bridge, right-click to face forward. A walks to the left scanner and B to the right steering station. B cuts the engines and flashes the spotlight once to locate the rock. A scans after the engines cool and sends the creature’s location. B steers through the remaining path. Repeat three times.
-7. At the gate, A sends a tank number through the ship’s intercom, then flashes a separate wired lamp. B compares the received number with the lamp, chooses Match or Mismatch and drains the lit tank within 22 seconds. Mistakes reset this attempt. Complete all three tanks to stabilize the hull. The interference is scripted and affects only the ship’s tank calls. It leaves player speech and chat untouched.
-
-These puzzle rules are fictional. They do not describe real emergency or navigation procedures.
+1. Read the card and press SAMPLE on the power cabinet or engine panel. After the hull shudder, Ellis rings the bell with Space. Maren matches the count on the vent control and clicks the fan switch twice to cut cabin power and start extraction. Keep both airflow needles green, readjusting at halfway.
+2. Each player goes to the locker on their side of the closed midship door and collects a cable. Return to your original panel. Use a jack number that works for both.
+3. Ellis uses R at the observation shaft. Drag or use arrows and press Space on each target. Tell Maren both numbers. Maren uses the chart table note, subtracts 180 from the Moon, adds the Sun and divides by two. Set the dial and lock. Both players release the containment door on the map and meet in midship.
+4. Go to the bridge. Ellis cuts engines and flashes the spotlight once. After the engine heat fades Maren scans and sends the Sentinel position. Ellis chooses the remaining lane. After the tape the second crossing allows 13.5 seconds from engine shutdown.
+5. Maren stays at hull pressure. Ellis goes down both flights and around the engine to the tank wall. When the door slams shut Maren calls and lights the independent lamp. Ellis compares the call with the lamp, selects Match or Mismatch and opens the indicated red valve within 22 seconds. Repeat for three tanks.
+6. Return to the two green midship hatches and click each door. Walk across the deck and down each ramp. Once both players reach the far ends the final exchange plays. Both select Replay to start again. The emergency procedures and cartography are fictional.
 
 </details>
 
@@ -43,6 +39,11 @@ For different networks, install [cloudflared](https://developers.cloudflare.com/
 
 ## AWS deployment
 
+The tracked WAV files provide local playback. With AWS credentials, a configured region and permission for Polly synthesis, npm run polly renders the dialogue in packages/lines.json with neural Polly voices. The render cache lives in build. npm run deploy runs this step before publishing the audio to CloudFront. Choose a region that supports the selected voices and model. npm run synth does not call Polly.
+
+Lambda calls Bedrock Converse with amazon.nova-micro-v1:0 by default. BEDROCK_MODEL_ID selects a different directly invokable foundation model during CDK synthesis. IAM grants InvokeModel on the selected model. Interference alternates over successive tank calls and typed messages. The lamp and authoritative tank remain independent of generated text. Invalid output, service errors and the 1.5 second budget use the deterministic fallback. Scripted crew actions remain authoritative for solo play.
+
+
 Use credentials in your own shell for the intended AWS account and region. Run `npx cdk bootstrap` once for an unbootstrapped environment, then `npm run deploy`. Check the IAM changes. The Play output is the public CloudFront address. Deployment creates billable resources. Use an AWS budget and review traffic before sharing widely. Run `npx cdk destroy` when finished. Destruction removes the session table and deployed site.
 
 The AWS stack publishes the Vite build to a private S3 bucket behind CloudFront. During deployment it injects the API Gateway WebSocket stage address into the index. Host, join and reconnect all travel over the game socket. Lambda validates commands, calculates the simulation and commits with conditional DynamoDB transactions. Sessions expire after two hours. No AWS keys go in the browser. The local server uses the same rules in memory. Voice packets bypass the transaction path, but each still uses API Gateway, a Lambda invocation and session reads. Test latency, cost and concurrency before using this for a crowd. The AWS stack requires separate live validation after deployment.
@@ -51,4 +52,4 @@ The AWS stack publishes the Vite build to a private S3 bucket behind CloudFront.
 
 - Visuals and sound live in apps/client. Deck.tsx manages input and camera, room.ts builds the geometry and instruments, audio.ts synthesizes effects and the holiday melody.
 - Networking and state live in apps/server, packages/game.ts and infrastructure. Keep puzzle rules in packages so both server adapters share them. Add a regression test when changing the protocol.
-- Original generated stills provide the establishing shots, the lobby and optical views. The foreground 3D console, instruments and controls are procedural. Ship announcements and radio calls use offline Windows synthetic speech with Web Audio processing. The holiday theme uses the public-domain Jingle Bells melody with original Web Audio synthesis. IBM Plex Mono and Barlow Condensed are provided by Fontsource under the SIL Open Font License.
+- Original generated stills provide the lobby and optical views. The foreground 3D console, instruments and controls are procedural. Ship announcements and radio calls use offline Windows synthetic speech with Web Audio processing. The holiday theme uses the public-domain Jingle Bells melody with original Web Audio synthesis. IBM Plex Mono and Barlow Condensed are provided by Fontsource under the SIL Open Font License.

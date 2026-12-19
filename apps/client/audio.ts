@@ -1,3 +1,4 @@
+import lines from "../../packages/lines.json";
 import type { Game, Deck } from "../../packages/game";
 import { now } from "./net";
 let ctx: AudioContext,
@@ -22,8 +23,8 @@ export function unlock() {
     return;
   }
   ctx = new AudioContext();
-  for (const name of ["watch", "warn", "seal", "fault", "breach"]) {
-    fetch("/" + name + ".wav")
+  for (const name of Object.keys(lines)) {
+    fetch("/speech/" + name + ".wav")
       .then((r) => r.arrayBuffer())
       .then((data) => ctx.decodeAudioData(data))
       .then((sound) => announcements.set(name, sound))
@@ -102,19 +103,14 @@ export function sound(g: Game | undefined, d: Deck) {
     b = d === "B",
     age = t - (g?.start || 0),
     down = b && !!g && !g.awake && age > 15500,
-    warm = !!g && !g.fan && (!b || age < 13600);
+    warm = !!g && !g.wake;
   const set = (n: GainNode, v: number, s = 0.5) =>
     n.gain.setTargetAtTime(v, c, s);
   set(wind, g?.wake ? 0.027 : 0);
   set(vent, 0);
   set(hum, 0);
   set(fan, g?.fan && !g.clear ? 0.042 : 0);
-  set(
-    music,
-    g && !g.fan && ((!g.wake && g.page === 1) || (g.wake && !b && step < 32))
-      ? 0.24
-      : 0,
-  );
+  set(music, warm ? 0.24 : 0);
   if (!g) {
     alerted = 0;
     lastAge = 0;
@@ -122,7 +118,7 @@ export function sound(g: Game | undefined, d: Deck) {
     step = 0;
     return;
   }
-  if (warm && g.page >= 1 && step < 32 && c > next) {
+  if (warm && step < 32 && c > next) {
     next = c + 0.3;
     const n = carol[step % 64],
       f = 523.25 * 2 ** (n / 12);
@@ -140,9 +136,9 @@ export function sound(g: Game | undefined, d: Deck) {
     step++;
   }
   if (prev) {
-    if (prev.page !== g.page && g.page === 2) impact(1.8);
+    if (prev.wake !== g.wake && g.wake) impact(1.8);
     if (prev.crash !== g.crash) impact(1);
-    if (prev.leg !== 3 && g.leg === 3) {
+    if (prev.leg !== 2 && g.leg === 2) {
       impact(2);
       tone(126, 45, 2.1, 0.11);
     }
@@ -154,8 +150,18 @@ export function sound(g: Game | undefined, d: Deck) {
       tone(196, 196, 2, 0.07);
       tone(294, 294, 2.2, 0.05, "sine", master, 0.22);
     }
-    if (prev.comms !== g.comms) pa("fault");
-    if (prev.fix !== g.fix) pa("breach");
+
+    if (!prev.hatch.B && g.hatch.B && b) {
+      tone(88, 29, 5, 0.4);
+      tone(142, 38, 4, 0.24, "triangle", master, 0.5);
+    }
+    if (prev.balance !== 3 && g.balance === 3) impact(3);
+    if (prev.sealed !== g.sealed && g.sealed) impact(0.8);
+    if (g.end && t >= g.end + 4690 && lastAge !== g.end) {
+      lastAge = g.end;
+      impact(0.38);
+      tone(960, 80, 0.21, 0.2, "sawtooth");
+    }
     if (prev.purge < 50 && g.purge >= 50) {
       impact(2);
       tone(49, 108, 2.4, 0.19);
@@ -235,7 +241,14 @@ export function broadcast(encoded: string) {
 
 const announcements = new Map<string, AudioBuffer>();
 let lastAge = 0;
-function pa(id: string) {
+let speech: AudioBufferSourceNode | undefined;
+export function stopSpeech() {
+  speech?.stop();
+  speech = undefined;
+}
+export function speak(id: string, ms: number) {
+  stopSpeech();
+
   const buf = announcements.get(id);
   if (!buf) return;
   const src = ctx.createBufferSource(),
@@ -243,8 +256,20 @@ function pa(id: string) {
     gain = ctx.createGain();
   src.buffer = buf;
   f.type = "bandpass";
-  f.frequency.value = id === "warn" ? 1230 : 1550;
-  f.Q.value = 0.68;
+  speech = src;
+  src.playbackRate.value = Math.max(1, (buf.duration * 1000) / ms);
+  f.frequency.value = id === "tape" ? 980 : 1650;
+  f.Q.value = id === "tape" ? 1.8 : 0.59;
+  if (id === "tape") {
+    impact(0.45);
+    for (let i = 1; i < 5; i++)
+      (gain.gain.setTargetAtTime(0.08, ctx.currentTime + i * 0.8, 0.024),
+        gain.gain.setTargetAtTime(
+          0.56,
+          ctx.currentTime + i * 0.8 + 0.085,
+          0.036,
+        ));
+  }
   gain.gain.value = 0.48;
   const delay = ctx.createDelay(),
     reflection = ctx.createGain();

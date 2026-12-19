@@ -1,3 +1,4 @@
+import { guide, walk } from "../packages/ship";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
@@ -33,10 +34,30 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
       op("a", "start");
       op("b", "knock");
       assert.equal(g.knock, 0);
-      for (let i = 0; i < 5; i++) {
-        op("a", "next", i);
-        assert.equal(g.page, i);
-        op("b", "next", i);
+
+      t += 30000;
+      op("a", "tick");
+      t += 3500;
+      function go(id: string) {
+        const d = id === "a" ? "A" : "B";
+        for (let i = 0; i < 250; i++) {
+          const a = guide(g, d);
+          if (a.step < 0.01) return;
+          const [x, z] = g.pose[d],
+            v = Math.min(0.15, a.step);
+          const xx = x - Math.sin(a.yaw) * v,
+            zz = z - Math.cos(a.yaw) * v;
+          const nx = walk(g, d, xx, z) ? xx : x;
+          apply(
+            r,
+            id,
+            { op: "pose", pose: [nx, walk(g, d, nx, zz) ? zz : z, a.yaw] },
+            t,
+          );
+        }
+        throw Error(
+          "stuck " + id + " " + g.pose[d] + " " + JSON.stringify(guide(g, d)),
+        );
       }
       op("b", "knock");
       op("a", "transfer");
@@ -65,8 +86,9 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
       assert.equal(g.clear, t);
       assert.equal(voicePeer(r, "b"), "");
       for (const id of ["a", "b"]) {
-        apply(r, id, { op: "pose", pose: [-3, 1, 0] }, t);
+        go(id);
         op(id, "cord");
+        go(id);
       }
       op("a", "jack", failed(g, "B"));
       op("b", "jack", failed(g, "B"));
@@ -82,6 +104,8 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
       assert.equal(voicePeer(r, "b"), "");
       assert.equal(voicePeer(r, "a"), "c");
       t += 6900;
+      go("a");
+      go("c");
       op("a", "mark", star(g, true));
       assert.equal(g.sun, 0);
       op("c", "mark", star(g, false));
@@ -98,12 +122,16 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
       op("a", "board");
       op("c", "board");
       assert.equal(g.shared, t);
+      go("a");
+      go("c");
+      assert.ok(g.met);
+      go("a");
       op("c", "drift");
       op("c", "beam");
       op("c", "beam");
       assert.equal(g.crash, t);
       t += 3000;
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 2; i++) {
         op("c", "drift");
         t += 1400;
         op("a", "scan");
@@ -111,8 +139,11 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
         op("a", "report");
         op("c", "steer", route(g).safe);
         assert.equal(g.leg, i + 1);
-        t += 3000;
+        t += 10000;
       }
+      go("a");
+      go("c");
+      assert.ok(g.sealed);
       op("c", "radio");
       op("a", "light");
       assert.equal(g.light + g.radio, 0);
@@ -142,5 +173,11 @@ for (const code of ["AB7G4X", "82N8WE", "D9AK5L"])
         assert.equal(g.balance, i + 1);
         t += 2400;
       }
+      for (const id of ["a", "c"]) {
+        go(id);
+        op(id, "hatch");
+        go(id);
+      }
+      assert.ok(g.end);
     },
   );

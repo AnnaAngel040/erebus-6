@@ -19,7 +19,7 @@ type Sheet = { key: string; title: string; items: Item[]; reading: string };
 export function sheet(g: Game, d: Deck, t: number): Sheet {
   const b = d === "B",
     p = other(d);
-  if (g.page < 2)
+  if (!g.wake)
     return {
       key: "watch",
       title: "24 DEC  /  MIDNIGHT SHIFT",
@@ -29,8 +29,8 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
           true,
           "On watch",
         ],
-        ["Check in with your partner", g.page > 0 || g.read[d], "Checked in"],
-        ["Read the distress call", g.page === 1 && g.read[d], "Call received"],
+        ["Read the Christmas card", g.card[d], "Card read"],
+        ["Run the midnight sample check", g.checked[d], "Sample logged"],
       ],
       reading: "R/V EREBUS–6    •    ROSS ICE SHELF",
     };
@@ -74,12 +74,12 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
         ? "LINE OPEN   ·   HOLD T TO TALK"
         : g.clear
           ? !g.cord[d]
-            ? "Spare cable on left  ·  A to walk  /  E to take"
+            ? "Cable locker   /   Midship stairs"
             : "Your jack " +
               (g.jack[d] || "–") +
               "  ·  Partner " +
               (g.jack[p] || "–") +
-              "  ·  Right-click for desk"
+              "  ·  Return to desk"
           : air
             ? "Clean air " +
               Math.floor(g.purge) +
@@ -106,7 +106,7 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
       title: "02  /  FIND OUR POSITION",
       items: b
         ? [
-            ["Mark the Moon through the scope [R]", g.moon, "Moon marked"],
+            ["Use the mast scope to mark the Moon", g.moon, "Moon marked"],
             ["Mark the Sun through the scope", g.sun, "Sun marked"],
             [
               "Give both numbers to A to lock the course",
@@ -134,13 +134,36 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
           (g.sun ? pad(star(g, true)) : "–")
         : "Compass broken  ·  Course " + pad(g.course),
     };
+  if (!g.met)
+    return {
+      key: "meet",
+      title: "03  /  CONTAINMENT OPEN",
+      items: [
+        [
+          "Leave your station",
+          b ? g.pose.B[1] < 21 : g.pose.A[1] > 4,
+          "On stairs",
+        ],
+        [
+          "Take the stairs to midship",
+          g.pose[d][1] >= 8 && g.pose[d][1] <= 16,
+          "Midship",
+        ],
+        [
+          "Meet " + (b ? "Maren" : "Ellis") + " at the steel door",
+          g.met,
+          "Reunited",
+        ],
+      ],
+      reading: "BOTH CREW • MIDSHIP",
+    };
   const cleared = g.leg > 0 && t - g.legAt < 2000;
-  if (g.leg < 3 || cleared) {
+  if (g.leg < 2 || cleared) {
     const n = g.leg + Number(!cleared);
     const r = route(g);
     return {
       key: "ice" + n,
-      title: "03  /  CROSS THE ICE   " + n + " OF 3",
+      title: "03  /  CROSS THE ICE   " + n + " OF 2",
       items: b
         ? [
             [
@@ -176,26 +199,65 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
               "Passage clear",
             ],
           ],
-      reading: cleared
-        ? "SHIP CLEAR   /   " + n + " OF 3"
-        : t - g.crash < 3000
-          ? "Impact  ·  Engines restarted"
-          : b
-            ? "Rock " +
+      reading:
+        g.leg === 1 && !cleared && t - g.legAt < 9000
+          ? "SURVEY 03  /  TAPE PLAYING"
+          : g.leg === 1 && g.drift
+            ? Math.ceil((13500 - t + g.drift) / 1000) +
+              "s   Rock " +
               (g.beam ? directions[r.rock] : "–") +
-              "  /  Creature " +
+              "  Creature " +
               (g.report ? directions[r.bird] : "–")
-            : g.scan
-              ? "Creature " +
-                directions[r.bird] +
-                (g.report ? "  ·  SENT" : "  ·  NOT SENT")
-              : g.drift
-                ? t - g.drift > 1200
-                  ? "Scanner ready"
-                  : "Cooling scanner…"
-                : "Scanner blocked by engine heat",
+            : cleared
+              ? "SHIP CLEAR   /   " + n + " OF 2"
+              : t - g.crash < 3000
+                ? "Impact  ·  Engines restarted"
+                : b
+                  ? "Rock " +
+                    (g.beam ? directions[r.rock] : "–") +
+                    "  /  Creature " +
+                    (g.report ? directions[r.bird] : "–")
+                  : g.scan
+                    ? "Creature " +
+                      directions[r.bird] +
+                      (g.report ? "  ·  SENT" : "  ·  NOT SENT")
+                    : g.drift
+                      ? t - g.drift > 1200
+                        ? "Scanner ready"
+                        : "Cooling scanner…"
+                      : "Scanner blocked by engine heat",
     };
   }
+  if (!g.sealed)
+    return {
+      key: "shock",
+      title: "04  /  AETHER 21% — AZOTH RISING",
+      items: [
+        ["Check the pressure alarm", true, "Shockwave"],
+        ["Maren • Stay on the bridge", g.pose.A[1] < 4, "On bridge"],
+        ["Ellis • Run downstairs to the tanks", g.sealed, "Sealed"],
+      ],
+      reading: "BALLAST PIPE RUPTURE",
+    };
+  if (g.balance === 3 && t - g.balanceAt > 2000)
+    return {
+      key: "exit",
+      title: "GROUNDED  /  OUTSIDE BREACH 04",
+      items: [
+        [
+          "Return to the midship airlock",
+          g.hatch[d] || (g.pose[d][1] >= 8 && g.pose[d][1] <= 16),
+          "Landing",
+        ],
+        ["Open main deck exit", g.hatch[d], "Hatch open"],
+        [
+          "Descend the " + (b ? "stern" : "bow") + " gangway",
+          g.outside[d],
+          "Outside",
+        ],
+      ],
+      reading: "AETHER 12%   /   PRESSURE EQUALIZED",
+    };
   const done = g.balance === 3 || (g.balance > 0 && t - g.balanceAt < 2000);
   const n = g.balance + Number(!done);
   const { tank, call } = pressure(g);
@@ -276,13 +338,7 @@ export function Clipboard({
   useEffect(() => {
     const before = previous.current;
     previous.current = form;
-    if (before.key !== form.key) {
-      if (before.key === "watch" && !before.items[2][1]) {
-        checkSound();
-        update([{ line: "Call received", until: t + 2000 }]);
-      }
-      return;
-    }
+    if (before.key !== form.key) return;
     const added = form.items.filter(
       (item, i) => item[1] && !before.items[i][1],
     );

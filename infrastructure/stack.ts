@@ -1,3 +1,4 @@
+import { PolicyStatement } from "aws-cdk-lib/aws-iam";
 import { App, Stack, Duration, CfnOutput, RemovalPolicy } from "aws-cdk-lib";
 import { Table, AttributeType, BillingMode } from "aws-cdk-lib/aws-dynamodb";
 import { WebSocketApi, WebSocketStage } from "aws-cdk-lib/aws-apigatewayv2";
@@ -25,14 +26,28 @@ buildSync({
   outfile: "build/lambda/index.js",
   minify: true,
 });
+const modelId = process.env.BEDROCK_MODEL_ID || "amazon.nova-micro-v1:0";
 const authority = new Lambda(stack, "Authority", {
   runtime: Runtime.NODEJS_22_X,
   handler: "index.handler",
   code: Code.fromAsset("build/lambda"),
-  environment: { TABLE: table.tableName },
+  environment: { TABLE: table.tableName, BEDROCK_MODEL_ID: modelId },
   memorySize: 512,
   timeout: Duration.seconds(12),
 });
+authority.addToRolePolicy(
+  new PolicyStatement({
+    actions: ["bedrock:InvokeModel"],
+    resources: [
+      stack.formatArn({
+        service: "bedrock",
+        account: "",
+        resource: "foundation-model",
+        resourceName: modelId,
+      }),
+    ],
+  }),
+);
 table.grantReadWriteData(authority);
 const api = new WebSocketApi(stack, "Crew", {
   defaultRouteOptions: {

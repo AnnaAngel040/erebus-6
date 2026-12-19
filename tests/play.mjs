@@ -31,7 +31,7 @@ try {
     p.on("websocket", (s) =>
       s.on("framesent", (f) => {
         const a = JSON.parse(f.payload);
-        if (a.op !== "tick") console.log(a.op);
+        if (!["tick", "pose", "voice"].includes(a.op)) console.log(a.op);
       }),
     );
     return p;
@@ -63,228 +63,193 @@ try {
   await b.getByText("I'm ready").click();
   await a.getByText("Begin expedition").click();
 
-  await b.locator(".cinema").waitFor();
-  await b.waitForTimeout(850);
-  await snap(b, "opening");
-  await a.keyboard.press("Tab");
-  await a.locator(".folded").waitFor({ timeout: 2000 });
-  await a.keyboard.press("Tab");
-  for (let i = 0; i < 5; i++) {
-    await a.locator(".cinema button:enabled").click();
-    await b.locator(".cinema button:enabled").click();
-    await a.waitForTimeout(950);
-  }
-  await a.waitForTimeout(4400);
-  await snap(a, "wide");
-  await snap(b, "bwide");
-  await b.keyboard.press("Space");
-  await a.mouse.click(502, 323, { button: "right" });
-  await b.mouse.click(502, 323, { button: "right" });
-  await a.waitForTimeout(1200);
-  await a.mouse.move(166, 370);
-  await a
-    .locator(".controlTip")
-    .filter({ hasText: "Vent" })
-    .waitFor({ timeout: 3000 });
-  await snap(a, "focus");
-  await snap(b, "bfocus");
-
-  const wait = async (pred, msg, limit = 11500) => {
-    let n = 0;
-    while (!pred()) {
-      await a.waitForTimeout(150);
-      if ((n += 150) > limit) throw Error(msg + " " + JSON.stringify(state));
+  const sleep = (n) => a.waitForTimeout(n);
+  const wait = async (p, label, limit = 18000) => {
+    const end = Date.now() + limit;
+    while (!p()) {
+      await sleep(120);
+      if (Date.now() > end) {
+        await snap(a, "failA");
+        await snap(b, "failB");
+        throw Error(label + " " + JSON.stringify(state));
+      }
     }
   };
-  const point = async (p, x, y) => {
-    await p.mouse.click(x, y);
-    await p.waitForTimeout(175);
+  const go = async (p, goal) => {
+    const d = p === a ? "A" : "B";
+    await p.keyboard.down("Shift");
+    await p.keyboard.down("g");
+    await wait(() => goal(state.pose[d]), "walk " + d, 27000);
+    await sleep(480);
+    await p.keyboard.up("g");
+    await p.keyboard.up("Shift");
+    await sleep(640);
   };
-  const drag = async (p, x, y, dx) => {
-    await p.mouse.move(x, y);
-    await p.mouse.down();
-    await p.mouse.move(x + dx, y);
-    await p.mouse.up();
-    await p.waitForTimeout(300);
+  const tap = async (p, x, y, z, dx = 0) => {
+    const [px, pz, yaw] = state.pose[p === a ? "A" : "B"];
+    const l = (x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw),
+      dz = -(z - pz) * Math.cos(yaw) - (x - px) * Math.sin(yaw);
+    const sx =
+      512 + (532 * l) / (dz * Math.cos(0.276) + (1.53 - y) * Math.sin(0.276));
+    const sy = 320 + 532 * Math.tan(Math.atan2(1.53 - y, dz) - 0.276);
+    await p.mouse.move(Math.round(sx), Math.round(sy));
+    await sleep(120);
+    console.log(
+      p === a ? "A" : "B",
+      Math.round(sx),
+      Math.round(sy),
+      await p.locator(".controlTip").allTextContents(),
+    );
+    if (dx) {
+      await p.mouse.down();
+      await p.mouse.move(Math.round(sx) + dx, Math.round(sy));
+      await p.mouse.up();
+    } else await p.mouse.click(sx, sy);
+    await sleep(240);
   };
-  for (let i = 0; i < state.trunk; i++) await point(a, 166, 370);
-  await wait(() => state.duct === state.trunk, "trunk");
-  await point(a, 246, 354);
-  await wait(() => state.power, "cabin power");
-  await point(a, 246, 354);
-  await wait(() => state.awake, "transfer");
-  await drag(a, 282, 267, 91);
-  await drag(b, 282, 267, 56);
-  await snap(a, "cold");
-  await snap(b, "awake");
-  await wait(() => state.purge >= 50, "flow 1");
-  await drag(a, 282, 267, -35);
-  await drag(b, 282, 267, 35);
-  await wait(() => state.clear, "flow 2");
-  await snap(b, "patch");
-  for (const p of [a, b]) {
-    await p.keyboard.down("a");
-    await wait(() => state.pose[p === a ? "A" : "B"][0] < -2.4, "walk");
-    await p.keyboard.up("a");
-    await p.waitForTimeout(400);
-    await p.keyboard.press("e");
-    await wait(() => state.cord[p === a ? "A" : "B"], "lead");
-    await p.mouse.click(510, 320, { button: "right" });
-    await p.waitForTimeout(1150);
-    await snap(p, p === a ? "replug" : "replugB");
+  await sleep(3200);
+  await snap(a, "bridge");
+  await snap(b, "engine");
+  await pairEarly();
+  async function pairEarly() {
+    await Promise.all([
+      go(a, ([x, z]) => z < 1.1 && x < -1.33),
+      go(b, ([x, z]) => z < 24.3 && x < -1.84),
+    ]);
   }
-  for (const p of [a, b]) await point(p, 701 + 41 * (state.good - 1), 369);
-  await wait(() => state.comms, "line");
+  await tap(a, -1.074, 1.43, -0.5);
+  await tap(b, -1.574, 1.43, 22.71);
+  await wait(() => state.checked.A && state.checked.B, "sample");
+  await wait(() => state.wake, "watch", 36000);
+  await sleep(4100);
+  await snap(b, "floor");
+  await b.keyboard.press("Space");
+  await sleep(2200);
+  for (let i = 0; i < state.trunk; i++) await tap(a, -2.03, 1.045, -0.5);
+  await tap(a, -1.768, 1.045, -0.5);
+  await tap(a, -1.768, 1.045, -0.5);
+  await wait(() => state.awake, "fan");
+  await sleep(880);
+  const trim = async (u, v) => {
+    await tap(a, -1.49, 1.045, -0.464, u);
+    await tap(b, -1.99, 1.045, 22.746, v);
+  };
+  await trim(91, 56);
+  await wait(() => state.purge >= 50, "air");
+  await trim(-35, 35);
+  await wait(() => state.clear, "clear");
+  const pair = async (f) => Promise.all([f(a, true), f(b, false)]);
+  await pair((p, A) =>
+    go(p, ([x, z]) => Math.abs(z - (A ? 11.45 : 14.45)) < 0.19 && x < -0.13),
+  );
+  await snap(a, "locker");
+  await snap(b, "landing");
+  await pair((p, A) => tap(p, -1.13, 1.29, A ? 11.45 : 14.45));
+  await wait(() => state.cord.A && state.cord.B, "cord");
+  const desk = (p, A, x) =>
+    go(
+      p,
+      ([xx, z]) =>
+        Math.abs(xx - x) < 0.16 && Math.abs(z - (A ? 0.92 : 24.13)) < 0.19,
+    );
+  await pair((p, A) => desk(p, A, A ? -1.5 : -2));
+  await pair((p, A) =>
+    tap(p, (A ? -1.5 : -2) + (state.good - 1) * 0.21, 0.6, A ? -0.551 : 22.659),
+  );
+  await wait(() => state.comms, "jacks");
   await a.keyboard.down("t");
-  await a.waitForTimeout(2100);
+  await sleep(1800);
   await a.keyboard.up("t");
-  console.log("Mic packets", received);
-  if (!received) throw Error("No audio");
-  await b.keyboard.down("t");
-  const earlier = received;
-  await b.waitForTimeout(1700);
-  await b.keyboard.up("t");
-  if (received === earlier) throw Error("No return audio");
-  await b.keyboard.press("Enter");
-  await b.locator("#chat").fill("Read me?");
-  await b.keyboard.press("Enter");
-  await a.getByText(/Read me/).waitFor({ timeout: 2500 });
-  await b.reload();
-  await b.locator(".stationId").waitFor();
-  await wait(() => state.reveal <= Date.now() + 10, "reveal");
-  await b.waitForTimeout(1200);
+  if (!received) throw Error("No mic");
+  await pair((p, A) => desk(p, A, A ? 0 : -3.62));
+  await snap(b, "shaft");
   await b.keyboard.press("r");
-  await b.locator(".scope").waitFor({ timeout: 3200 });
-  async function sweep(target) {
+  await b.locator(".scope").waitFor({ timeout: 4200 });
+  async function sight(target) {
     let n = target - state.azimuth;
-    while (n !== 0) {
-      const amount = Math.min(Math.abs(n), 95) * Math.sign(n);
-      await drag(b, 510, 345, -amount * 4);
-      n -= amount;
+    while (n) {
+      const turn = Math.sign(n) * Math.min(87, Math.abs(n));
+      await b.mouse.move(500, 330);
+      await b.mouse.down();
+      await b.mouse.move(500 - turn * 4, 330);
+      await b.mouse.up();
+      await sleep(350);
+      n -= turn;
     }
     await b.keyboard.press("Space");
-    await b.waitForTimeout(500);
+    await sleep(420);
   }
-  await sweep(state.axis + 180 - state.offset);
-  await snap(b, "lunar");
-  await sweep(state.axis + state.offset);
-  await snap(b, "solar");
-  await wait(() => state.sun && state.moon, "sights");
-  await snap(a, "plot");
-  await b.keyboard.press("Enter");
-  await b
-    .locator("#chat")
-    .fill(
-      "Moon " +
-        (state.axis + 180 - state.offset) +
-        " Sun " +
-        (state.axis + state.offset),
+  await sight(state.axis + 180 - state.offset);
+  await sight(state.axis + state.offset);
+  await wait(() => state.sun && state.moon, "marks");
+  await tap(a, -0.42, 1.093, -0.476, 3 * state.axis);
+  await sleep(300);
+  if (state.course !== state.axis)
+    await a.keyboard.press(
+      state.course < state.axis ? "ArrowRight" : "ArrowLeft",
     );
-  await b.keyboard.press("Enter");
-  await a
-    .locator(".line")
-    .filter({ hasText: "Moon" })
-    .waitFor({ timeout: 4300 });
-  let course = state.axis;
-  while (course > 0) {
-    const amount = Math.min(course, 77);
-    await drag(a, 747, 270, amount * 3);
-    course -= amount;
+  await tap(a, -0.068, 1.093, -0.476);
+  await wait(() => state.fix, "fix");
+  await pair((p) => p.locator(".chart button").click());
+  await wait(() => state.shared, "door");
+  await pair((p, A) =>
+    go(p, ([x, z]) => state.met || (A ? z > 11.5 : z < 14.45)),
+  );
+  await wait(() => state.met, "meet");
+  await snap(a, "meeting");
+  await sleep(2900);
+  await pair((p, A) => desk(p, true, A ? -3.1 : 3.21));
+  await snap(a, "gate");
+  await snap(b, "helm");
+  for (let i = 0; i < 2; i++) {
+    if (i) await sleep(9300);
+    await tap(b, 2.73, 1.148, -0.467);
+    await sleep(1400);
+    await tap(a, -3, 1.097, -0.48);
+    await tap(a, -2.62, 1.097, -0.48);
+    await tap(b, 3.19, 1.148, -0.467);
+    await sleep(520);
+    if (!i) await snap(a, "flash");
+    await sleep(1690);
+    const safe = (state.axis + state.leg * (1 + (state.offset % 2))) % 3;
+    await tap(b, 2.679 + safe * 0.368, 0.729, -0.47);
+    await wait(() => state.leg === i + 1, "cross");
   }
-  await wait(() => state.course === state.axis, "course");
-  await point(a, 858, 354);
-  await wait(() => state.fix, "lock");
-  await b.waitForTimeout(3200);
-  for (const p of [a, b]) {
-    await p.locator(".chart").waitFor({ timeout: 3000 });
-  }
-  await a.waitForTimeout(1200);
-  await snap(a, "map");
-  for (const p of [a, b]) await p.locator(".chart button").click();
-  await a.waitForTimeout(1600);
-  await a.keyboard.press("Space");
-  await snap(b, "together");
-  await snap(a, "partner");
-
-  for (const p of [a, b]) {
-    const key = p === a ? "a" : "d",
-      seat = p === a ? "A" : "B";
-    await p.mouse.click(502, 323, { button: "right" });
-    await p.keyboard.down(key);
-    await wait(() => Math.abs(state.pose[seat][0]) > 1.86, "reach console");
-    await p.keyboard.up(key);
-    await p.waitForTimeout(900);
-    await snap(p, "station" + seat);
-  }
-  const panel = async (p, index) => {
-    const [x, z] = state.pose[p === a ? "A" : "B"],
-      lane = index >= 2;
-    const xx =
-      (p === a ? -2.11 : 2.11) +
-      (lane ? (index - 3) * 0.32 : (index - 0.5) * 0.46);
-    const dz = z + (lane ? 0.46 : 0.49),
-      dy = 1.53 - (lane ? 0.7 : 0.978);
-    const rx =
-      512 + (532 * (xx - x)) / (dz * Math.cos(0.366) + dy * Math.sin(0.366));
-    const ry = 320 + 532 * Math.tan(Math.atan2(dy, dz) - 0.366);
-    await p.mouse.move(rx, ry);
-    await p.waitForTimeout(120);
-    console.log(await p.locator(".controlTip").allTextContents());
-    await point(p, rx, ry);
-  };
+  await pair((p, A) =>
+    A
+      ? desk(p, true, 1.52)
+      : go(p, ([x, z]) => Math.abs(x + 2.2) < 0.16 && z > 27),
+  );
+  await wait(() => state.sealed, "ballast");
+  await snap(b, "tanks");
   for (let i = 0; i < 3; i++) {
-    await panel(b, 0);
-    await wait(() => state.drift, "engines");
-    await a.waitForTimeout(1450);
-    await panel(a, 0);
-    await wait(() => state.scan, "scan");
-    await panel(a, 1);
-    await wait(() => state.report, "report");
-    await panel(b, 1);
-    await wait(() => state.beam, "beam");
-    if (!i) await snap(b, "steer");
-    const visible = await b
-      .locator(".reading")
-      .filter({
-        hasText: /Rock (LEFT|CENTER|RIGHT) +\/ +Creature (LEFT|CENTER|RIGHT)/,
-      })
-      .innerText({ timeout: 4000 });
-    const lanes = ["LEFT", "CENTER", "RIGHT"];
-    const safe = lanes.findIndex((lane) => !visible.includes(lane));
-    if (lanes.filter((l) => visible.includes(l)).length !== 2)
-      throw Error("Incomplete hazard readout: " + visible);
-    await panel(b, 2 + safe);
-    await wait(() => state.leg === i + 1, "leg");
-    await a.waitForTimeout(2350);
+    await sleep(2200);
+    await tap(a, 1.225, 1.075, -0.475);
+    await tap(a, 1.825, 1.075, -0.475);
+    await wait(() => state.light, "lamp");
+    const tank = (state.axis + i * (1 + (state.trunk % 2))) % 3;
+    await tap(b, (i + state.trunk) % 2 === 0 ? -2.44 : -1.55, 0.51, 25.85);
+    await tap(b, -3.34 + tank * 1.03, 1.14, 25.87);
+    await wait(() => state.balance === i + 1, "pump");
   }
-  for (let i = 0; i < 3; i++) {
-    await panel(a, 0);
-    await wait(() => state.radio, "radio");
-    await panel(a, 1);
-    await wait(() => state.light, "light");
-    if (!i) {
-      await snap(b, "pressureB");
-      await snap(a, "pressureA");
-    }
-    const readings = b
-      .locator(".reading")
-      .filter({ hasText: /Call [123] +\/ +Light [123]/ });
-    const visible = await readings.innerText({ timeout: 3000 });
-    const [call, light] = visible.match(/[123]/g).map(Number);
-    await panel(b, Number(call !== light));
-    await wait(() => state.verified, "confirmed");
-    const tank = light - 1;
-    await panel(b, tank + 2);
-    await wait(() => state.balance === i + 1, "balanced");
-    await a.waitForTimeout(2350);
-  }
-  for (const p of [a, b])
-    await p
-      .locator(".reading")
-      .filter({ hasText: "WATCH COMPLETE" })
-      .waitFor({ timeout: 2400 });
-  await snap(b, "stable");
-  console.log("Both players completed all four tasks");
+  await pair((p, A) =>
+    go(
+      p,
+      ([x, z]) => Math.abs(z - (A ? 10 : 15)) < 0.19 && x * (A ? 1 : -1) > 0.42,
+    ),
+  );
+  await snap(a, "airlock");
+  await pair((p, A) => tap(p, A ? 1.35 : -1.35, 1.23, A ? 10 : 15));
+  await wait(() => state.hatch.A && state.hatch.B, "hatches");
+  await sleep(600);
+  await pair((p, A) => go(p, ([x]) => Math.abs(x) > 12));
+  await snap(a, "thoth");
+  await snap(b, "leviathan");
+  await pair((p) => p.locator(".titleEnd").waitFor({ timeout: 14000 }));
+  await snap(a, "end");
+  await pair((p) => p.getByText("Replay").click());
+  await wait(() => !state.wake, "replay");
+  console.log("Replay OK");
 } finally {
   await browser.close();
 }

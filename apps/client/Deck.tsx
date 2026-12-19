@@ -1,3 +1,4 @@
+import { floorAt, walk, guide } from "../../packages/ship";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import { Raycaster, Vector2, Vector3, MathUtils } from "three";
@@ -19,10 +20,8 @@ function Controls(props: Props) {
       { deck } = useWire.getState(),
       room = build(scene, deck),
       keys = new Set<string>();
-    let yaw = 0,
-      pitch = -0.1,
-      x = 0,
-      z = 1.02,
+    let [x, z, yaw] = useWire.getState().game!.pose[deck],
+      pitch = -0.26,
       down = false,
       drag = false,
       held = "",
@@ -30,7 +29,7 @@ function Controls(props: Props) {
       last = 0,
       px = 0,
       py = 0;
-    let joined = false;
+    let spawn = 0;
     let sent = "",
       sentAt = 0,
       wasDown = false;
@@ -45,17 +44,14 @@ function Controls(props: Props) {
           1 - ((e.clientY - b.top) / b.height) * 2,
         );
       ray.setFromCamera(mouse, camera);
+      ray.far = 2.58;
       over = ray.intersectObjects(room.hits)[0]?.object.userData.op || "";
       latest.current.hover(over);
       el.style.cursor = over ? "pointer" : "grab";
     }
     function focus() {
-      if (!useWire.getState().game?.shared) {
-        x = 0;
-        z = 0.625;
-      }
-      yaw = 0;
-      pitch = -0.35;
+      yaw = guide(useWire.getState().game!, deck).yaw;
+      pitch = -0.26;
       over = "";
       latest.current.hover("");
     }
@@ -124,15 +120,7 @@ function Controls(props: Props) {
       if (e.repeat) return;
 
       if (e.code === "KeyE") {
-        const g = useWire.getState();
-        if (
-          g.game?.clear &&
-          !g.game.cord[g.deck] &&
-          g.game.pose[g.deck][0] < -2.1
-        ) {
-          latest.current.onUse("cord");
-          return;
-        }
+        if (!over) pick();
         if (over === "meter") focus();
         else if (over) latest.current.onUse(over);
       }
@@ -176,35 +164,39 @@ function Controls(props: Props) {
       const t = now(),
         p = latest.current,
         slow = p.reduced,
-        downB = deck === "B" && !g.awake;
-      if (g.shared && !joined) {
-        joined = true;
-        x = deck === "A" ? -1.1 : 1.1;
-        z = 1.1;
-        yaw = deck === "A" ? -1.28 : 1.28;
-        pitch = -0.12;
-      }
-      if (wasDown && !downB) {
-        focus();
+        downB = deck === "B" && !!g.wake && !g.awake;
+      if (spawn !== g.start + g.wake) {
+        spawn = g.start + g.wake;
+        [x, z, yaw] = g.pose[deck];
+        pitch = -0.26;
         release();
+        sent = "";
+        camera.position.set(x, floorAt(x, z) + 1.53, z);
       }
-      wasDown = downB;
       if (p.paused) release();
-
-      const v = Math.min(0.08, dt) * (downB ? 0 : 1.9),
+      if (g.met && t - g.met < 3200) {
+        const other = g.pose[deck === "A" ? "B" : "A"];
+        yaw = Math.atan2(x - other[0], z - other[1]);
+        pitch = -0.08;
+      }
+      const v =
+          Math.min(0.08, dt) * (downB ? 0 : keys.has("ShiftLeft") ? 4.4 : 2.72),
         side = +keys.has("KeyD") - +keys.has("KeyA"),
         forward = +keys.has("KeyW") - +keys.has("KeyS");
-
-      x = MathUtils.clamp(
-        x + v * (Math.cos(yaw) * side - Math.sin(yaw) * forward),
-        -3.25,
-        3.25,
-      );
-      z = MathUtils.clamp(
-        z - v * (Math.sin(yaw) * side + Math.cos(yaw) * forward),
-        0.24,
-        2.21,
-      );
+      let dx = v * (Math.cos(yaw) * side - Math.sin(yaw) * forward),
+        dz = -v * (Math.sin(yaw) * side + Math.cos(yaw) * forward);
+      if (keys.has("KeyG") && !downB && (!g.met || t - g.met > 3200)) {
+        const a = guide(
+          { ...g, pose: { ...g.pose, [deck]: [x, z, yaw] } },
+          deck,
+        );
+        if (a.distance > 0.08) yaw = a.yaw;
+        pitch = -0.26;
+        dx = -Math.sin(yaw) * Math.min(a.step, v);
+        dz = -Math.cos(yaw) * Math.min(a.step, v);
+      }
+      if (walk(g, deck, x + dx, z)) x += dx;
+      if (walk(g, deck, x, z + dz)) z += dz;
       if (!downB && !p.paused && t - sentAt > 120) {
         const pose = [x, z, Math.atan2(Math.sin(yaw), Math.cos(yaw))].map(
           (n) => Math.round(n * 100) / 100,
@@ -215,13 +207,28 @@ function Controls(props: Props) {
           sentAt = t;
         }
       }
+      const impact = Math.max(
+        g.wake,
+        g.crash,
+        g.leg === 2 ? g.legAt : 0,
+        g.balance === 3 ? g.balanceAt : 0,
+      );
       const shake = slow
         ? 0
-        : Math.max(0, 1 - (t - g.fan) / 790) * Math.sin(t * 0.055) * 0.066;
+        : Math.max(0, 1 - (t - impact) / 1350) * Math.sin(t * 0.055) * 0.124;
+      const look =
+        slow || z > 4 || !g.beam
+          ? 0
+          : Math.max(
+              0,
+              Math.min(1, (t - g.beam) / 200, (2100 - t + g.beam) / 280),
+            );
       camera.position.lerp(
         new Vector3(
           x,
-          1.53 +
+          floorAt(x, z) +
+            (downB ? 0.42 : 1.53) +
+            look * 0.32 +
             (slow
               ? 0
               : 0.009 * Math.sin(t * 0.0017) +
@@ -233,17 +240,24 @@ function Controls(props: Props) {
         slow ? 1 : 1 - Math.exp(-dt * 13),
       );
       camera.rotation.set(
-        pitch -
+        pitch +
+          look * 0.36 +
+          (g.hatch[deck] && Math.abs(x) > 2
+            ? Math.min(1, (Math.abs(x) - 2) / 6) * (deck === "A" ? 0.39 : 0.3)
+            : 0) -
           0.016 -
           (slow
             ? 0
             : Math.min(1, Math.max(0, 1 - (t - g.wake) / 4000)) * 0.32) +
           shake,
-        yaw,
-        downB ? -0.064 : shake,
+        yaw * (1 - look) + look * Math.atan2(x, z + 10),
+        downB ? -0.26 : shake,
         "YXZ",
       );
-      if (!p.paused && (side || forward || (drag && !held))) {
+      if (
+        !p.paused &&
+        (side || forward || keys.has("KeyG") || (drag && !held))
+      ) {
         camera.updateMatrixWorld();
         pick();
       }
@@ -269,8 +283,8 @@ function Controls(props: Props) {
 export default function Deck(props: Props) {
   return (
     <Canvas
-      camera={{ fov: 62, near: 0.045, far: 120 }}
-      dpr={[0.85, 1.45]}
+      camera={{ fov: 62, near: 0.045, far: 170 }}
+      dpr={[0.75, 1.25]}
       gl={{ antialias: true }}
     >
       <Controls {...props} />

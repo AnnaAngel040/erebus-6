@@ -179,7 +179,7 @@ function App() {
                   >
                     Join expedition <b>→</b>
                   </button>
-                  <small>02 OPERATORS REQUIRED　 /　 ONLINE CO-OP</small>
+                  <small>ONLINE CO-OP　 /　 TWO CREW</small>
                 </section>
               ) : (
                 <form
@@ -216,6 +216,11 @@ function App() {
                     {copy}
                   </button>
                 </div>
+                {!b && !g.online.B && (
+                  <button onClick={() => send("solo")}>
+                    Solo • Ellis joins the watch
+                  </button>
+                )}
                 <div className="crew">
                   A　BRIDGE　{" "}
                   {d === "A"
@@ -226,7 +231,7 @@ function App() {
                         : "ONLINE"
                       : "OFFLINE"}
                   <br />
-                  B　ENGINEERING　{" "}
+                  B　{g.solo ? "ELLIS • SOLO" : "ENGINEERING"}　{" "}
                   {b
                     ? "YOU"
                     : g.online.B
@@ -269,7 +274,7 @@ function App() {
               <em />
               　VHF 16　 /　 NIGHT WATCH
             </span>
-            <span>77° 51′ S　 166° 40′ E</span>
+            <span>60° S　 /　 ROSS SECTOR</span>
           </footer>
         </main>
       ) : (
@@ -317,10 +322,12 @@ function App() {
               　Reduce motion and flashing
             </label>
             <p>
-              Tab shows or hides the checklist. Drag to look. WASD to move.
-              Right-click to return to your desk. Drag or scroll over dials.
-              Hold T to speak after line repair. Voice passes through the room
-              server without recording. Enter opens text. Both decks stay live.
+              Tab shows or hides the checklist. Drag to look. WASD to move. Hold
+              G to walk to the marked station. Drag or scroll over dials. Hold T
+              to speak after line repair. Voice passes through the room server
+              without recording. Enter opens text. On AWS, typed messages during
+              the final emergency and solo dialogue may go to Bedrock. Both
+              decks stay live.
             </p>
             {g && <button onClick={exit}>Leave expedition</button>}
             <button className="primary" onClick={() => M("")}>

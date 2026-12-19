@@ -1,3 +1,5 @@
+import { guide, zone, near } from "../../packages/ship";
+import { Story } from "./Story";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   other,
@@ -19,78 +21,20 @@ export function Briefing({ d }: { d: Deck }) {
   return (
     <aside className="brief">
       <div className="kicker">24 DEC　 /　 LAST SHIFT</div>
-      <h2>{d === "A" ? "Bridge watch" : "Engineering watch"}</h2>
+      <h2>
+        {d === "A" ? "Maren • Bridge watch" : "Ellis • Engineering watch"}
+      </h2>
       <p>
         {d === "A"
           ? "You’re on the bridge. Your partner is working below you. You control the ship’s power and emergency fan."
           : "You’re in Engineering. The emergency bell can reach your partner on the bridge even if the intercom fails."}
       </p>
       <small>Drag to look　·　WASD move　·　Scroll over dials</small>
-      <small>Tab checklist　·　Right-click to return to desk</small>
+      <small>Tab checklist　·　Hold G to follow the route</small>
     </aside>
   );
 }
 
-function Intro({ g, d }: { g: Game; d: Deck }) {
-  const b = d === "B";
-  const [img, place, line] = [
-    [
-      "bridge",
-      "24 DECEMBER   /   ROSS ICE SHELF",
-      "Just two of us aboard tonight. I took the " +
-        (b ? "engine room" : "bridge") +
-        " watch. My partner was still on the intercom when the ice cracked.",
-    ],
-    [
-      "moon",
-      "23:53   /   DISTRESS CALL",
-      "A section of the ice shelf broke away. The current turned and pulled us into the gap.",
-    ],
-    [
-      "engine",
-      "23:54   /   CONTAINMENT ALARM",
-      "The ship sealed the door between us. The intercom went dead. The fire system flooded Engineering with gas.",
-    ],
-    [
-      "cold",
-      b ? "DECK B   /   UNCONSCIOUS" : "DECK A   /   ONE CREW MEMBER DOWN",
-      b
-        ? "You blacked out in the gas. Your partner on the bridge is the only one who can start the exhaust fan and get you air."
-        : "You wake on the bridge. Your partner is unconscious in Engineering. Their air is running out. You have to get the exhaust fan running.",
-    ],
-    [
-      b ? "engine" : "bridge",
-      b ? "COMING ROUND   /   DECK B" : "RESCUE   /   DECK A",
-      b
-        ? "You come round on the floor. You can barely move, but the bell is within reach. It rings once for each number on your vent."
-        : "A faint movement below. If your partner reaches the bell, the rings will tell you which vent to open. The fan needs all the power you can spare.",
-    ],
-  ][g.page];
-  return (
-    <div className="cinema">
-      <div
-        className="shot"
-        style={{ backgroundImage: "url(/" + img + ".webp)" }}
-      />
-      <div className="subtitles">
-        <small>{place}</small>
-        {line}
-        <button
-          className="bare"
-          style={{ margin: "18px auto", color: "#ffc887" }}
-          disabled={g.read[d]}
-          onClick={() => adjust("next", g.page)}
-        >
-          {g.read[d]
-            ? "Waiting for partner…"
-            : g.page === 4
-              ? "Begin rescue →"
-              : "Continue →"}
-        </button>
-      </div>
-    </div>
-  );
-}
 function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
   return (
     <div className="chart">
@@ -173,7 +117,7 @@ function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
       <button className="bare" onClick={exit}>
         {waiting
           ? "Waiting for partner…"
-          : "Open the door • Meet on the bridge →"}
+          : "Unseal the door • Meet in midship →"}
       </button>
     </div>
   );
@@ -316,8 +260,9 @@ export function Watch({
   exit: () => void;
 }) {
   const b = d === "B",
-    intro = !g.wake,
+    intro = !!g.wake && t - g.wake < 3200,
     nav = !!g.reveal && t >= g.reveal;
+  const [credits, setCredits] = useState(false);
   const [scope, R] = useState(false),
     [chat, C] = useState(false),
     [hover, O] = useState(""),
@@ -346,49 +291,50 @@ export function Watch({
 
     if (id === "log")
       return say(
-        g.shared
-          ? "Survey 03  /  We left the light on. It ran straight through the ice towards us."
-          : "23:38   /   Someone changed the door controls remotely. No name in the log.",
-        5500,
+        "23:38  /  Directorate-6 pushed a remote door lock. Breach 04. — Jonas",
+        6400,
       );
+    if (id === "card") {
+      send("card");
+      return say(
+        "Maren & Ellis — Double pay for Christmas. If they ask, you never saw Survey 03. — Jonas",
+        6500,
+      );
+    }
+    if (id === "check") {
+      send("check");
+      return;
+    }
+    if (id.startsWith("cord")) {
+      send("cord");
+      return;
+    }
+    if (id.startsWith("hatch")) {
+      send("hatch");
+      return;
+    }
     if (g.shared) {
-      const [x, z] = g.pose[d];
-      if (
-        Math.hypot(x - (b ? 2.11 : -2.11), z + 0.5) > 2.05 ||
-        g.balance === 3 ||
-        now() - Math.max(g.legAt, g.balanceAt) < 2000
-      )
-        return;
-      if (
-        !(
-          b ? ["drift", "beam", "lane0", "lane1", "lane2"] : ["scan", "report"]
-        ).includes(id)
-      )
-        return;
-      if (g.leg === 3) {
-        if (id === "scan") send("radio");
-        else if (id === "report") send("light");
-        else if (id.startsWith("lane")) adjust("pump", Number(id[4]));
-        else adjust("compare", Number(id === "beam"));
-      } else if (id.startsWith("lane")) adjust("steer", Number(id[4]));
+      if (id.startsWith("tank")) adjust("pump", Number(id.at(-1)));
+      else if (id === "match" || id === "mismatch")
+        adjust("compare", Number(id === "mismatch"));
+      else if (id.startsWith("lane")) adjust("steer", Number(id.at(-1)));
       else if (
+        id === "radio" ||
+        id === "light" ||
+        id === "report" ||
         id === "drift" ||
-        id === "scan" ||
         id === "beam" ||
-        id === "report"
+        id === "scan"
       )
         send(id);
       click();
       return;
     }
-    if (id === "cord") {
-      if (g.clear && !g.cord[d]) {
-        if (g.pose[d][0] < -2.1) send("cord");
-        else say("Cable out of reach • left cabinet", 1800);
-      }
+    if (!g.wake || g.fix) return;
+    if (id === "scope" && nav && b) {
+      R(true);
       return;
     }
-    if (g.fix) return;
     const l = live.current;
     if (id === "note" || (nav && !b && (id === "gyro" || id === "screen"))) {
       read(!reading);
@@ -440,12 +386,13 @@ export function Watch({
       if (e.repeat && !["ArrowLeft", "ArrowRight"].includes(e.code)) return;
 
       if (g.shared && e.code === "Space") send("wave");
-      if (e.code === "KeyR" && b && nav && !g.fix) R(!scope);
+      if (e.code === "KeyR" && b && nav && !g.fix && near(g, d, -3.62, 22.52))
+        R(!scope);
       if (e.code === "Enter" && g.comms) {
         e.preventDefault();
         C(true);
       }
-      if (e.code === "Space" && !g.fan) {
+      if (e.code === "Space" && g.wake && !g.fan) {
         e.preventDefault();
         send("knock");
       }
@@ -461,7 +408,32 @@ export function Watch({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  const msg = g.chat.at(-1);
+  const msg = g.chat.at(-1),
+    way = guide(g, d),
+    ended = !!g.end && t >= g.end + 5000;
+  if (ended)
+    return (
+      <main className="titleEnd">
+        <small>R/V EREBUS–6　 /　 OUTSIDE BREACH 04</small>
+        <h1>BEYOND THE ICE WALL</h1>
+        {credits && (
+          <p>
+            Maren & Ellis　/　Christmas Eve Watch
+            <br />
+            R/V Erebus–6 • Directorate–6
+            <br />
+            Built with Three.js, React and Web Audio
+            <br />
+            Synthetic voices • IBM Plex Mono & Barlow Condensed
+          </p>
+        )}
+        <button disabled={g.replay[d]} onClick={() => send("replay")}>
+          {g.replay[d] ? "Waiting for partner…" : "Replay"}
+        </button>
+        <button onClick={() => setCredits(!credits)}>Credits</button>
+        <button onClick={exit}>Leave expedition</button>
+      </main>
+    );
   const cap = control(g, d, t, hover);
   const notice =
     toast.until > t
@@ -475,7 +447,10 @@ export function Watch({
     <main className="play">
       <div
         className="scene"
-        style={{ filter: b && !g.awake ? "blur(2px) brightness(.56)" : "none" }}
+        style={{
+          filter:
+            b && !!g.wake && !g.awake ? "blur(2px) brightness(.56)" : "none",
+        }}
       >
         <Suspense fallback={null}>
           <DeckScene
@@ -487,9 +462,9 @@ export function Watch({
         </Suspense>
       </div>
       <div className="glass" />
-      {intro ? (
-        <Intro g={g} d={d} />
-      ) : (
+      <Story g={g} d={d} t={t} />
+      {intro && <div className="blackout" />}
+      {!intro && !(g.end && t >= g.end) && (
         <>
           {scope && !g.fix && (
             <Scope g={g} reduced={reduced} close={() => R(false)} />
@@ -501,7 +476,7 @@ export function Watch({
               {notice && <div className="notice">{notice}</div>}
               {reading && (
                 <button className="pencil" onClick={() => read(false)}>
-                  If the compass fails　 ×<br />
+                  Jonas • Survey 03　 ×<br />
                   Subtract 180° from Moon.
                   <br />
                   Add Sun, then divide by 2.
@@ -511,23 +486,16 @@ export function Watch({
                   Set COURSE and pull LOCK.
                 </button>
               )}
+
               <div className="moves">
-                {g.shared
-                  ? "WASD walk  ·  Right-click faces front  ·  Space wave"
-                  : "WASD walk  ·  Drag to look  ·  Right-click for desk"}
+                WASD walk · Drag look · Shift run · Hold G → {way.name}{" "}
+                {way.distance.toFixed(1)}m
               </div>
             </>
           )}
           <div className="stationId">
-            {d}　/　
-            {g.shared
-              ? b
-                ? "RIGHT STATION"
-                : "LEFT STATION"
-              : b
-                ? "ENGINEERING"
-                : "BRIDGE"}
-            　 {g.online[other(d)] ? "" : "• Partner disconnected"}
+            {b ? "ELLIS" : "MAREN"}　/　{zone(g.pose[d][0], g.pose[d][1])}
+            {g.online[other(d)] ? "" : " • Partner disconnected"}
           </div>
           <button className="bare settings" onClick={menu}>
             Esc　Menu
@@ -535,9 +503,12 @@ export function Watch({
           {g.comms > 0 && (
             <>
               <Voice paused={modal || chat} />
+              {b && g.radio > 0 && g.callText && (
+                <div className="radioCall">MAREN　/　{g.callText}</div>
+              )}
               {msg && t - msg.time < 8000 && (
                 <div className="line">
-                  {msg.deck}　/　{msg.text}
+                  {msg.deck}　/　{b ? (msg.heard ?? msg.text) : msg.text}
                 </div>
               )}
               {chat && (
@@ -567,7 +538,9 @@ export function Watch({
           {chart && <Chart exit={() => send("board")} waiting={g.board[d]} />}
         </>
       )}
-      {!chart && <Clipboard g={g} d={d} t={t} modal={modal} />}{" "}
+      {!intro && !chart && !(g.end && t >= g.end) && (
+        <Clipboard g={g} d={d} t={t} modal={modal} />
+      )}{" "}
     </main>
   );
 }

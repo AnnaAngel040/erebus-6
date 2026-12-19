@@ -1,3 +1,4 @@
+import { transmission } from "./mimic";
 import type { APIGatewayProxyWebsocketEventV2 as Event } from "aws-lambda";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
@@ -65,6 +66,9 @@ export async function handler(event: Event) {
       : a.code
     : (await read(pk))?.room;
   if (!key) return fail("Room not found");
+  let cached: Promise<string> | undefined;
+  let signature = "";
+  const deadline = Date.now() + 1500;
   const host = a.op === "host";
   for (let i = 0; i < 5; i++) {
     const t = Date.now();
@@ -81,6 +85,35 @@ export async function handler(event: Event) {
       deck = apply(r, id, a, t);
     } catch (e) {
       return fail((e as Error).message);
+    }
+    const g = r.game,
+      last = g.chat.at(-1);
+    const quick = a.op === "radio" && g.radio === t,
+      typed = a.op === "say" && last?.time === t;
+    if (
+      deck === "A" &&
+      (quick || (typed && (g.solo || (g.leg === 2 && g.balance < 3))))
+    ) {
+      const sig = [g.start, g.leg, g.balance, g.calls].join("-");
+      if (!cached) {
+        signature = sig;
+        cached = transmission(
+          g,
+          a,
+          undefined,
+          Math.max(1, deadline - Date.now()),
+        );
+      }
+      const line = sig === signature ? await cached : "";
+      if (line) {
+        if (quick) g.callText = line;
+        else if (g.solo && g.leg < 2)
+          g.chat = [
+            ...g.chat.slice(-4),
+            { deck: "B", text: line, time: t + 1 },
+          ];
+        else if (last) last.heard = line;
+      }
     }
     const changed = r.game.rev !== rev;
     if (changed) {

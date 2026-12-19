@@ -1,3 +1,4 @@
+import { floorAt } from "../../packages/ship";
 import * as T from "three";
 import { other, type Game, type Deck } from "../../packages/game";
 export function partner(scene: T.Group, d: Deck) {
@@ -40,6 +41,17 @@ export function partner(scene: T.Group, d: Deck) {
   part(body, 0, 0.89, -0.048, 0.385, 0.32, 0.4, parka, true);
   part(body, 0, 0.8, -0.183, 0.32, 0.17, 0.19, 0x12181c, true);
   part(body, 0, 0.92, -0.25, 0.139, 0.07, 0.054, tape);
+
+  part(body, 0, 0.34, -0.23, 0.031, 0.57, 0.032, rubber);
+  part(body, -0.127, 0.454, -0.22, 0.15, 0.09, 0.036, 0x34454d);
+  part(body, 0.115, 0.46, -0.221, 0.089, 0.162, 0.05, 0x17212a);
+  part(body, 0.118, 0.578, -0.236, 0.014, 0.096, 0.015, rubber);
+  for (const side of [-1, 1]) {
+    part(body, side * 0.155, 0.182, -0.188, 0.159, 0.156, 0.054, 0xb34c21);
+    part(body, side * 0.155, 0.234, -0.218, 0.159, 0.026, 0.056, rubber);
+    part(body, side * 0.139, 0.826, -0.19, 0.037, 0.09, 0.056, 0x425669);
+  }
+  part(body, 0, 0.826, -0.275, 0.184, 0.019, 0.014, 0x475f66);
   const limbs = [-1, 1].map((side) => {
     const arm = new T.Group(),
       leg = new T.Group();
@@ -58,14 +70,14 @@ export function partner(scene: T.Group, d: Deck) {
   let first = true;
 
   return (g: Game, t: number) => {
-    rig.visible = !!g.shared && g.online[deck];
+    rig.visible = g.online[deck];
     if (!rig.visible) return;
     const [x, z, rotation] = g.pose[deck],
       down = false,
       b = deck === "B";
     const walking = Math.hypot(rig.position.x - x, rig.position.z - z) > 0.04;
     rig.position.lerp(
-      new T.Vector3(x, down ? 0.19 : 0.864, z),
+      new T.Vector3(x, floorAt(x, z) + (down ? 0.19 : 0.864), z),
       first ? 1 : 0.49,
     );
     rig.rotation.y +=
