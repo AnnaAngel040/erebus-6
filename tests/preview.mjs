@@ -58,6 +58,9 @@ try {
       wake: t - 120000,
       awake: t - 115000,
       fan: t - 115000,
+      sampleDue: t - 130000,
+      heating: t - 115000,
+      festive: t - 115000,
       power: t - 115000,
       clear: t - 104000,
       comms: t - 90000,
@@ -96,6 +99,7 @@ try {
     g.suit[d].torch = false;
     await shot("breach", [s * 60, z - 9, 0]);
     g.suit[d].torch = true;
+    await shot("tunnel", [s * 60, z - 16, 0]);
     await shot("observatory", [s * 60, z - 51, 0]);
     g.suit[d].torch = false;
     await shot("radio", [(b ? 75 : 73) * s, z + (b ? 2 : 1), -s * 1.57]);

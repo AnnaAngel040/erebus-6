@@ -5,10 +5,16 @@ import { adjust } from "./net";
 import { found, area } from "../../packages/field";
 export const files = [
   [
+    "Galley • Jonas’s locker",
+    "Four Christmas dinners",
+    "Two plates for night watch. Two vacuum tins, waxed at the seam. The cook has marked the other pair for a trip off the ship.",
+    "The delivery slip inside Jonas’s locker lists two Directorate observers at Post 04, nine miles beyond the Ice Wall. Their winter ration book has eleven annual stamps. Someone knows exactly where to find them.",
+  ],
+  [
     "Chart & radio archive",
     "Four cuts in the Treaty chart",
     "The Antarctic Treaty map blacks out the sea below 60° south. The Directorate copy has a second sheet glued behind it. Four bearings pass straight through the black exclusion band. Each has a pilot’s name and a winter supply frequency.",
-    "Sentinel’s Gate. Tiger’s Gate. Leviathan’s Gate. Serpent’s Gate. A pencilled instruction beside the first bearing reads, “When the marsh closes over the stakes, navigate by the bells.”",
+    "South — Sentinel’s Gate. West — Tiger’s Gate. East — Leviathan’s Gate. North — Serpent’s Gate. A pencilled instruction beside the first bearing reads, “When the marsh closes over the stakes, navigate by the bells.”",
   ],
   [
     "Sample lab",
@@ -17,16 +23,10 @@ export const files = [
     "THOTH — ATLAS. Nomad Continent. One circuit of Atlas every 1,500 years. The sampling party returned to the same coordinates eleven years later and found open water. Our job was to find out how far the coast had moved.",
   ],
   [
-    "Galley • Jonas’s locker",
-    "Four Christmas dinners",
-    "Two plates for night watch. Two vacuum tins, waxed at the seam. The cook has marked the other pair for a trip off the ship.",
-    "The delivery slip inside Jonas’s locker lists two Directorate observers at Post 04, nine miles beyond the Ice Wall. Their winter ration book has eleven annual stamps. Someone knows exactly where to find them.",
-  ],
-  [
     "Engineering",
     "The Aether siphon",
     "The diagram shows two pressure gauges, one on either side of the shelf. Earth is full of Aether. Atlas has less. Cut a passage through the ice and the difference drives a rush of Aether out of our world, dragging air, water and vessels through the gap.",
-    "Below 25% the stabilising effect fails. Azoth can impress a voice on the carrier before the speaker has finished. Hardwired lights still agree with the gauges. Maintenance has been ordered to leave the siphon open until the survey ship passes.",
+    "Dense Aether stabilises Earth’s physical laws and our senses. Below 25% its opposite, Azoth, distorts space. Two doors on one hull can open miles apart. Azoth can impress a voice on the carrier before the speaker has finished. Hardwired lights still agree with the gauges. Maintenance has been ordered to leave the siphon open until the survey ship passes.",
   ],
   [
     "Bow • abandoned post",
@@ -37,7 +37,7 @@ export const files = [
   [
     "Stern • cable relay",
     "Pilot’s book of the other gates",
-    "Tiger’s Gate. Steam from hot springs hides the volcanoes. The people here carry obsidian blades. A Tigre del Glaciar took a pack animal beside the spring. Two long saber teeth went clean through its shoulder.",
+    "Tiger’s Gate. Steam from hot springs hides the volcanoes. The people here carry obsidian blades and have no mercy for pirates. A Tigre del Glaciar took a pack animal beside the spring. Two long saber teeth went clean through its shoulder.",
     "Serpent’s Gate. A plain of stalagmites. Blue-scaled Serpentes keep to the shade between the spires. Leviathan’s Gate. The black cliffs close like teeth. A Leviathan answered our depth sounder and the entire shoal went quiet. This relay carries the second half of the observatory access signal.",
   ],
   [
@@ -64,7 +64,7 @@ function notes(g: Game, d: Deck) {
     "Two contractors. Four Christmas dinners. Jonas left a card on the bridge. His locker is in the mess.",
     ...(g.wake
       ? [
-          "The Directorate locked us in before the shelf split. The fire gas took Ellis down.",
+          "The remote order was queued at 23:38. It executed when the shelf split. The fire gas took Ellis down.",
         ]
       : []),
     ...(g.comms

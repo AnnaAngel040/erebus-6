@@ -10,3 +10,5 @@ build/
 *.key
 .DS_Store
 Thumbs.db
+
+public/assets/audio.json

@@ -15,39 +15,41 @@ export function control(g: Game, d: Deck, t: number, id: string) {
     return g.checked[d]
       ? "Sample logged"
       : "[Click] Run the midnight sample check";
-  if (id === "note") return "[E] Read Jonas’s sky notes";
+  if (g.comms && id === "note") return "[E] Read Jonas’s sky notes";
   if (!g.wake) return "Night watch • systems normal";
   if (id === "knock") return "[Space] Ring the emergency bell";
   if (id === "duct") return "[Click] Select vent • match the bell count";
   if (id === "transfer")
-    return g.fan
-      ? "Fan running"
-      : g.power
-        ? "[Click] Route power to fan"
-        : "[Click] Cut cabin heat and lights";
-  if (id.startsWith("jack"))
-    return !g.clear
-      ? "Intercom offline"
-      : g.comms
-        ? "Intercom restored"
-        : n === g.good
-          ? "[E] Connect the spare intercom line"
-          : "Line damaged";
+    return g.fan ? "Fan running" : "[Click] Start exhaust fan • needs 70 kW";
+  if (id === "festive")
+    return g.festive
+      ? "Christmas lights off"
+      : "[Click] Cut Christmas lights and music • free 15 kW";
+  if (id === "heating")
+    return g.heating ? "Heating off" : "[Click] Cut cabin heating • free 45 kW";
+  if (id === "resetLine")
+    return g.comms
+      ? "Intercom restored"
+      : g.clear
+        ? "[Click] Pull lever to restore the intercom"
+        : "Reset locked until air clears";
+  if (id === "confirm")
+    return g.fix
+      ? "Sights confirmed"
+      : g.moon && g.sun
+        ? "[Click] Confirm both sights • reveal the chart"
+        : "Waiting for mast readings";
   if (id === "scope") return "[Click / R] Raise the mast scope";
-  if (
-    ["radio", "light", "match", "mismatch"].includes(id) ||
-    id.startsWith("tank")
-  ) {
+  if (["radio", "light"].includes(id) || id.startsWith("tank")) {
     if (!g.sealed) return "Ballast control • no local alarm";
     if (g.balance === 2) return "Tanks stable • both exits unlocked";
     if (id === "radio")
       return "[Click] Call Ellis • tank " + (pressure(g).tank + 1);
     if (id === "light") return "[Click] Flash the independent tank lamp";
     if (id.startsWith("tank"))
-      return "[Click] Open valve " + (n + 1) + " • drain the lit tank";
-    return id === "match"
-      ? "[Click] Match • call and lamp agree"
-      : "[Click] Mismatch • call and lamp differ";
+      return g.light
+        ? "[Click] Open valve " + (n + 1) + " • drain the lit tank"
+        : "Valve " + (n + 1) + " • wait for the wired light";
   }
   if (!g.met || g.leg === 1) return "Crossing controls offline";
   if (g.met && !g.leg && t - g.met < 18000) return "Survey 03 • tape playing";

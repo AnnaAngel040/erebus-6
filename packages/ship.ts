@@ -34,7 +34,7 @@ export function waypoint(g: Game, d: Deck): [number, number, string] {
       return [s * a, ez + bq, "Survey shelter"];
     }
     if (r < a + 2.5 && Math.abs(q - bq) < 2.6)
-      return [s * (a - 1.7), ez, "Around shelter"];
+      return [s * (a - 2.05), ez, "Around shelter"];
     if (b && g.solo) {
       const [h, j] = camps(d)[1];
       if (r < 44.5) return [-45, ez + 0.7, "Relay guide"];

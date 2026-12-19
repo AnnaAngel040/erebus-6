@@ -196,6 +196,33 @@ export function partner(
     [0.21, 0.591, -0.1],
     [0.148, 0.57, -0.128],
   ]);
+  const led = material(0x0c2118);
+  piece(body, led, 0.099, 0.424, -0.203, 0.023, 0.008, 0.006);
+  const trim = new T.BufferGeometry(),
+    tufts: number[] = [];
+  for (let i = 0; i < 340; i++) {
+    const a = i * 2.39996,
+      r = 0.148 + 0.013 * Math.sin(21 * i),
+      x = r * Math.cos(a),
+      y = 0.063 + r * Math.sin(a),
+      z = -0.159 - 0.018 * Math.sin(7 * i);
+    tufts.push(
+      x,
+      y,
+      z,
+      x + 0.014,
+      y + 0.008,
+      z,
+      x * 1.164,
+      y * 1.13 - 0.019,
+      z - 0.021 - 0.013 * Math.cos(i),
+    );
+  }
+  trim.setAttribute("position", new T.Float32BufferAttribute(tufts, 3));
+  trim.computeVertexNormals();
+  const fur = material(0x685444);
+  fur.side = T.DoubleSide;
+  mesh(head, trim, fur);
   const name = document.createElement("canvas");
   name.width = 256;
   name.height = 92;
@@ -463,6 +490,8 @@ export function partner(
       0.006 * Math.sin(t * 0.0026) + 0.022 * speed * Math.abs(Math.cos(phase));
     body.rotation.x = (g.suit[deck].crouch ? -0.41 : -0.06) - speed * 0.065;
     head.rotation.y = Math.sin(t * 0.0011) * 0.112;
+    led.emissive.set(g.comms ? 0x19ff85 : 0xf53516);
+    led.emissiveIntensity = t % 1860 < 265 ? 2.4 : 0.17;
     light.emissiveIntensity = g.suit[deck].torch ? 4 : 0.16;
     for (const { a, leg, shin, arm, hand } of limbs) {
       const swing = Math.sin(phase) * a * speed * 0.44;

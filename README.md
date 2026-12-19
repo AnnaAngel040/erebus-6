@@ -1,54 +1,45 @@
-# Beyond the Ice Wall • R/V Erebus–6
+# R/V Erebus–6 • Night Watch
 
-A browser co-op horror game for two players on Christmas Eve watch. Maren and Ellis have the whole ship to explore until both finish the midnight sample. Two people signed on. Someone has packed four dinners.
+A first-person expedition for two players or one player with a scripted partner. For spoilers see [the script, discoveries and endings](AUDIT.md). [Credits](ASSETS.md) lists the source material and recordings.
 
 ## Boarding
 
-Host an expedition and copy the invitation. Ellis opens it on the same server and joins Deck B. Both crew members ready up, then Maren begins the watch. For a solo run choose Ellis before a guest occupies the second seat.
+Use a desktop browser with WebGL 2 and headphones. Run `npm ci`, then `npm run dev` to build and start the game at http://127.0.0.1:4173. Rebuild and restart after changes. `npm start` alone serves the last build.
 
-| Control | Action |
-| --- | --- |
-| WASD and left drag | Move and look around |
-| Click or E | Use a nearby control or examine a file |
-| Tab and J | Fold the clipboard or read the shared journal |
-| R and Space at the mast scope | Raise the scope as Ellis and mark a centered target |
-| F, C and left Shift | Toggle the lamp, hold to crouch or hold to sprint |
-| Space | Ring the bell during rescue, wave after meeting or sound the horn across the other shore |
-| Hold T or press Enter | Voice or typed radio after repair |
-| F9 | Toggle active collision boxes. Red indicates doors, amber indicates cover and cyan indicates other solids |
-| Esc | Menu |
+- Maren selects **Host expedition** and shares the room link. Ellis opens the link in another browser tab or on a different computer and selects **Connect to Deck B**. The six characters also work from the join screen.
+- For a single player, host a room and choose **Solo**. Ellis explores the other shore and follows your final decision.
+- Ready up and click **Begin expedition**. Each crew member advances five frames independently. Both must finish before midnight watch begins. Reconnecting in the same browser tab restores a reserved seat while the session is available.
+- Walk with WASD, drag to look and click a control or aim and press E. Tab toggles the watch card, J opens the diary and Esc opens settings. F9 shows active collision boxes. The deck controls give instructions when hovered.
+- Space rings the bell, marks a sight when the scope is open, or sounds your partner’s horn outside. R opens the mast scope beside the engineering controls. F toggles the flashlight. Hold C to crouch behind cover or Shift to run.
+- After repairing the intercom, hold T to talk and use Enter to type. The browser needs microphone permission on localhost or HTTPS. Live microphone packets go to the other seat through the game server. They do not go to the language model. This is a playtest, so keep room links private and avoid sensitive information.
 
-## Voice and radio
+For different networks, install [cloudflared](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) on PATH or use the local cached copy. Run `npm run build` and then `npm run share`. This publishes the game through a temporary public tunnel on a separate loopback port. Share the invite from the public site. Keep that machine awake. Ctrl+C ends this session. Each new tunnel has a different URL and separate rooms.
 
-Use headphones and allow microphone access on HTTPS or localhost. The room server relays short audio packets after intercom repair. It does not record them. Only the last five text entries persist in room state. Invitations give access to a seat. Share them with your intended partner only.
+## Audio
 
-On AWS, Lambda can send typed dialogue and preset tank calls to Bedrock for the Azoth effect. Solo Ellis can also reply to typed dialogue. Live microphone samples stay out of the model. The local server uses deterministic interference and scripted solo actions. The [field guide](AUDIT.md) contains full spoilers.
+The local mix combines 13 CC0 recordings with Web Audio effects and music. The holiday theme uses the public-domain Jingle Bells melody. The general distress calls and breathing are excerpts. Most scripted lines are captioned, accompanied by squelch and signal tones. There is no system speech engine.
 
-## Run and share
+The script keys are in [lines.json](packages/lines.json). Drop a cleared performance such as `meet.wav` or `meet.mp3` into `public/assets/voices/`. Rebuild to regenerate the manifest, then restart. Use one format per ID, natural delivery and a take that fits the cue in Story.tsx or Prologue.tsx. Human dialogue goes through a 350–2800 Hz radio filter at original speed. Voice files for Cabin OS and Directorate–6 are generated separately with Polly on AWS deployment. Keep original recordings outside the public directory if they should stay private.
 
-Use Node 22.12+ and npm. In a fresh checkout run `npm ci`, `npm run build`, then `npm start`. Open http://127.0.0.1:4173. The server only serves the compiled client and the /wire socket. Restart after rebuilding. Rooms stay in memory until shutdown or expiry.
+## Verification
 
-For different networks, install [cloudflared](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) on PATH or use the verified copy cached in this workspace. Run `npm run share` instead of start, or double-click **Play online.cmd** on Windows. This starts a separate local server on an assigned loopback port and publishes only that game through a temporary public URL. Keep the terminal open. Ctrl+C closes this session. Each new tunnel has its own URL and rooms. Neither the invite nor the URL is a permanent account. Use only test messages.
+Run `npm test` for game state, navigation, recovery, interference, coop and solo checks. Run `npm run synth` for the client build and CDK template. From a second shell with the game running locally and Chrome installed, run the following.
 
-## Tests
+```shell
+node tests/play.mjs http://127.0.0.1:4173
+node --import tsx tests/wire.mjs 4173 --browser
+node --import tsx tests/wire.mjs 4173 --browser --solo
+node --import tsx tests/preview.mjs A B
+```
 
-See the [verification steps](AUDIT.md#how-to-test-the-build). The audit includes story spoilers. Run `npm run synth` for the client build and AWS template.
+The first test uses mouse and keyboard input through reunion with a simulated microphone. The next two click through the lobby and film, then drive ordinary actions over those browser sessions with accelerated movement. They check the title, decoded recordings and console errors. The last command stages screenshots in test-results for visual inspection.
 
 ## AWS deployment
 
-The tracked WAV files provide local playback. With AWS credentials, a configured region and permission for Polly synthesis, npm run polly renders the dialogue in packages/lines.json with neural Polly voices. The render cache lives in build. npm run deploy runs this step before publishing the audio to CloudFront. Choose a region that supports the selected voices and model. npm run synth does not call Polly.
+Configure AWS credentials and a region with access to the chosen model and both neural voices. For a new environment run `npx cdk bootstrap` once. Run `npm run deploy` to render and cache the machine announcements, build the game and deploy the stack. Check the IAM changes. The Play output gives the public CloudFront address. This creates billable resources. Use `npx cdk destroy` to tear down a disposable stack, including its session table and published content.
 
-Lambda calls Bedrock Converse with amazon.nova-micro-v1:0 by default. BEDROCK_MODEL_ID selects a different directly invokable foundation model during CDK synthesis. IAM grants InvokeModel on the selected model. Interference alternates over successive tank calls and typed messages. The lamp and authoritative tank remain independent of generated text. Invalid output, service errors and the 1.5 second budget use the deterministic fallback. Scripted crew actions remain authoritative for solo play.
+The CDK stack puts the client in private S3 behind CloudFront. It injects the API Gateway WebSocket endpoint into the page. Lambda validates seat tokens and shares the same game rules as the local server. DynamoDB uses revision checks and session expiry. Bedrock Converse uses `amazon.nova-lite-v1:0` by default. To change it, set BEDROCK_MODEL_ID to a directly invokable foundation model before synthesis. The model receives eligible pressure messages, solo text and solo discovery context. A 1.05-second model deadline and validation keep the lamp and tank independent of generated dialogue. The local server runs deterministic interference and scripted Ellis without cloud calls.
 
+## Implementation notes
 
-Use credentials in your own shell for the intended AWS account and region. Run `npx cdk bootstrap` once for an unbootstrapped environment, then `npm run deploy`. Check the IAM changes. The Play output is the public CloudFront address. Deployment creates billable resources. Use an AWS budget and review traffic before sharing widely. Run `npx cdk destroy` when finished. Destruction removes the session table and deployed site.
-
-The AWS stack publishes the Vite build to a private S3 bucket behind CloudFront. During deployment it injects the API Gateway WebSocket stage address into the index. Host, join and reconnect all travel over the game socket. Lambda validates commands, calculates the simulation and commits with conditional DynamoDB transactions. Sessions expire after two hours. No AWS keys go in the browser. The local server uses the same rules in memory. Voice packets bypass the transaction path, but each still uses API Gateway, a Lambda invocation and session reads. Test latency, cost and concurrency before using this for a crowd. The AWS stack requires separate live validation after deployment.
-
-## Collaboration
-
-- Visuals and sound live in apps/client. Deck.tsx manages input and camera, room.ts builds the geometry and instruments, audio.ts synthesizes effects and the holiday melody.
-- Networking and state live in apps/server, packages/game.ts and infrastructure. Keep puzzle rules in packages so both server adapters share them. Add a regression test when changing the protocol.
-- Original generated stills provide the lobby and optical views. The foreground 3D console, instruments and controls are procedural. Ship announcements and radio calls use offline Windows synthetic speech with Web Audio processing. The holiday theme uses the public-domain Jingle Bells melody with original Web Audio synthesis. IBM Plex Mono and Barlow Condensed are provided by Fontsource under the SIL Open Font License.
-
-Read the [design audit](AUDIT.md) for the story references, spoiler guide and limitations. See [asset credits](ASSETS.md) for the CC0 prop and material sources.
+The ship and scope are Three.js scenes. The crew, hunters, fog and weather are procedural. The opening uses existing stills with animated overlays. The installed Three.js revision uses filtered PCF shadows. A custom single-pass shader handles highlights, grain, colour separation and frost. Grounded movement uses a shared Box3 registry with a 0.38 m radius. Curved ice and boulders use segmented collision approximations. F9 displays active boundaries.

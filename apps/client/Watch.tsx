@@ -75,13 +75,13 @@ function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
             />
           ))}
           <path
-            d="M-12 56L14 18 6 -28 25 -48 12 -85 53 -116 81 -142 124 -206"
+            d="M-12 28L14 52 6 72 25 88 12 105 0 129 0 156 -11 220"
             stroke="#ffc16d"
             strokeDasharray="5 3"
             strokeWidth="2"
           />
-          <circle cx="81" cy="-142" r="7" fill="#ffc16d" />
-          <path d="M81 -142L160 -184H425" stroke="#ffc16d" />
+          <circle cx="0" cy="156" r="7" fill="#ffc16d" />
+          <path d="M0 156L110 200H425" stroke="#ffc16d" />
         </g>
         <g
           fill="currentColor"
@@ -95,17 +95,17 @@ function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
           <text x="196" y="374">
             OUTER SHELF
           </text>
-          <text x="500" y="48" fill="#ffc16d">
+          <text x="478" y="475" fill="#ffc16d">
             04 / SENTINEL’S GATE
           </text>
-          <text x="191" y="82">
-            TIGER’S GATE
+          <text x="208" y="82">
+            N / SERPENT’S GATE
           </text>
-          <text x="16" y="245">
-            SERPENT’S GATE
+          <text x="14" y="245">
+            W / TIGER’S GATE
           </text>
-          <text x="174" y="445">
-            LEVIATHAN’S GATE
+          <text x="397" y="221">
+            E / LEVIATHAN’S GATE
           </text>
           <text x="475" y="247">
             ATLAS
@@ -136,6 +136,7 @@ function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
     </div>
   );
 }
+const Mast = lazy(() => import("./Mast"));
 function Scope({
   g,
   reduced,
@@ -224,14 +225,9 @@ function Scope({
       }}
       onWheel={(e) => steer(e.deltaY > 0 ? 1 : -1)}
     >
-      <div
-        className="vista"
-        style={{
-          backgroundImage: "url(/" + (sun ? "gate" : "astern") + ".webp)",
-          transform: "translateX(" + -delta * 1.04 + "vmin)",
-          opacity: Math.max(0, Math.min(1, (95 - Math.abs(delta)) / 32)),
-        }}
-      />
+      <Suspense fallback={null}>
+        <Mast angle={angle} g={g} reduced={reduced} />
+      </Suspense>
       {!reduced && <div className="flurry" />}
       <div className="optic" />
       <div className="crosshair" />
@@ -247,7 +243,7 @@ function Scope({
         {now() - g.scopeMiss < 1800
           ? "TARGET NOT CENTERED"
           : g.sun && g.moon
-            ? "Both marks saved • Opening the hidden chart"
+            ? "Both saved • Maren must confirm on bridge"
             : direction + "   /   ← → Turn   ·   Shift Fine   ·   Space Mark"}
       </div>
       <button className="bare" onClick={close}>
@@ -322,6 +318,8 @@ export function Watch({
 
     if (id.startsWith("file")) {
       const i = Number(id.slice(4));
+      if (i > 0 && i < 4 && !g.comms)
+        return say("Security seal • needs intercom reset");
       if (i === 8 && !vaultReady(g))
         return say(
           "Both shelter signals are needed • Check the first post on each shore",
@@ -336,6 +334,7 @@ export function Watch({
       radio(true);
       return;
     }
+    if (id === "log") send("log");
     if (id === "log")
       return say(
         "23:38  /  Directorate-6 pushed a remote door lock. Breach 04. — Jonas",
@@ -344,7 +343,7 @@ export function Watch({
     if (id === "card") {
       send("card");
       return say(
-        "Maren & Ellis — Merry Christmas. I left the dispatch slip on my locker in the mess. Ask who gets the other dinners. — Jonas",
+        "Maren — If they sent you south again, they already chose what they’re willing to lose. Check my locker. Don’t let them separate you. — Jonas",
         6500,
       );
     }
@@ -359,8 +358,6 @@ export function Watch({
     }
     if (g.shared) {
       if (id.startsWith("tank")) adjust("pump", Number(id.at(-1)));
-      else if (id === "match" || id === "mismatch")
-        adjust("compare", Number(id === "mismatch"));
       else if (id.startsWith("lane")) adjust("steer", Number(id.at(-1)));
       else if (
         id === "radio" ||
@@ -374,7 +371,13 @@ export function Watch({
       click();
       return;
     }
+    if (id === "confirm") {
+      if (g.sun && g.moon && !b) send("confirm");
+      else say("Waiting for the two mast sightings");
+      return;
+    }
     if (id === "note") {
+      if (!g.comms) return say("Sky log • no signal");
       read(!reading);
       return;
     }
@@ -391,15 +394,13 @@ export function Watch({
     if ((id === "knock" || (b && id === "duct")) && !g.fan) {
       if (step === undefined) send("knock");
       return;
-    } else if (id === "duct" && !g.power) {
+    } else if (id === "duct" && !g.fan) {
       l.duct = (wrap(l.duct + (step ?? 1) - 1) % 4) + 1;
       adjust("duct", l.duct);
     } else if (id === "transfer" && !g.fan) send("transfer");
-    else if (id.startsWith("jack") && g.clear && !g.comms) {
-      if (Number(id[4]) !== g.good)
-        return say("Line dead • use the green socket");
-      adjust("jack", g.good);
-    } else return;
+    else if (id === "festive" || id === "heating" || id === "resetLine")
+      send(id);
+    else return;
     l.time = now();
     click();
   }
@@ -455,7 +456,9 @@ export function Watch({
             <br />
             CC0 materials & props • Poly Haven
             <br />
-            Synthetic voices • IBM Plex Mono & Barlow Condensed
+            Field recordings • Freesound CC0
+            <br />
+            IBM Plex Mono & Barlow Condensed
           </p>
         )}
         <button disabled={g.replay[d]} onClick={() => send("replay")}>
@@ -466,15 +469,19 @@ export function Watch({
       </main>
     );
   const cap = hover.startsWith("file")
-    ? "[E] Examine • " + files[Number(hover.slice(4))][1]
+    ? !g.comms && ["file1", "file2", "file3"].includes(hover)
+      ? "Security seal • offline"
+      : "[E] Examine • " + files[Number(hover.slice(4))][1]
     : hover === "mast"
       ? "[E] Open the shortwave radio"
       : control(g, d, t, hover);
   const notice =
     toast.until > t
       ? toast.msg
-      : t - g.trip < 2000 && !g.power
-        ? "Vent doesn’t match the bell"
+      : t - g.trip < 2000 && !g.fan
+        ? !g.power
+          ? "Fan needs 70 kW • cut both breakers"
+          : "Vent doesn’t match the bell"
         : "";
   return (
     <main className="play">

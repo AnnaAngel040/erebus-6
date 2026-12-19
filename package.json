@@ -4,7 +4,8 @@
   "description": "",
   "scripts": {
     "start": "tsx apps/server/local.ts",
-    "build": "tsc && vite build",
+    "dev": "npm run build && npm start",
+    "build": "node apps/server/audio-index.mjs && tsc && vite build",
     "test": "tsx --test tests/*.test.ts",
     "synth": "npm run build && cdk synth --quiet",
     "polly": "node apps/server/polly.mjs",

@@ -1342,3 +1342,30 @@ kbd {
     animation: none !important;
   }
 }
+
+.dialogue {
+  --tag: #bce7ed;
+  max-width: min(45em, 85vw);
+  background: linear-gradient(90deg, #04090df5, #071218e6);
+  border-left: 2px solid var(--tag);
+  box-shadow: 0 3px 17px #0007;
+  color: #fff8ed;
+  text-align: left;
+  font: clamp(16px, 1.35vw, 22px)/1.36 Georgia;
+  padding: 0.7em 1.2em;
+}
+.dialogue[data-actor="Ellis"] {
+  --tag: #ffb769;
+}
+.dialogue[data-actor="Survey 03"] {
+  --tag: #fad397;
+}
+.dialogue[data-actor="Directorate–6"] {
+  --tag: #ff9272;
+}
+.dialogue b {
+  color: var(--tag);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 11px;
+}

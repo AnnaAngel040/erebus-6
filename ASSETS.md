@@ -33,4 +33,22 @@ The following assets come from [Poly Haven](https://polyhaven.com/license) under
 - [rusty_painted_metal](https://polyhaven.com/a/rusty_painted_metal)
 - [snow_02](https://polyhaven.com/a/snow_02)
 
-The crew rig, instruments, snow shelf, tunnel, wall, weather, trees, and deck construction are built in Three.js. The previously generated menu and scope stills remain. No footage or sound from the reference documentary is embedded.
+The crew rig, instruments, snow shelf, tunnel, wall, weather, trees, and deck construction are built in Three.js. The opening film and lobby use previously generated stills. The mast view is rendered in Three.js. No footage or sound from the reference documentary is embedded.
+
+## Field recordings and performances
+
+Freesound MP3 recordings. In-game processing includes filtering, excerpts, fades and spatial mixing.
+
+- snow — [Freesound - Walking in Snow by Breviceps](https://freesound.org/people/Breviceps/sounds/583076/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- inhale — [Freesound - Fear - Gasp by Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/801377/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- radio — [Freesound - Radio Sign Off / Squelch by JovianSounds](https://freesound.org/people/JovianSounds/sounds/524205/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- ship — [Freesound - Ship Horn - Fog Horn - Cruise Ship Grand Princess by coalcon](https://freesound.org/people/coalcon/sounds/636075/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- breaker — [Freesound - Switch.Big.Power.wav by jessepash](https://freesound.org/people/jessepash/sounds/139970/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- gasp — [Freesound - Whimper_Gasp_1_Female by Drkvixn91](https://freesound.org/people/Drkvixn91/sounds/318078/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- breathing — [Freesound - Fast breathing, struggle male by aslamshoev](https://freesound.org/people/aslamshoev/sounds/343412/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- distress — [Freesound - Mayday mayday mayday here is Merman we are going down I repeat Merman is going down.wav by alean](https://freesound.org/people/alean/sounds/520327/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- help — [Freesound - Help Me by ketamineface](https://freesound.org/people/ketamineface/sounds/242194/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- hello — [Freesound - feminine voice saying 'hello' different ways by buggly](https://freesound.org/people/buggly/sounds/505436/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- wind — [Freesound - Wind during snow storm #1.m4a by guyburns](https://freesound.org/people/guyburns/sounds/473815/) • [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- bell — [Ship Bell Single Ring by Sojan](https://freesound.org/people/Sojan/sounds/353233/) • CC0
+- slap — [Wet Slap Noise by MaddieCooper](https://freesound.org/people/MaddieCooper/sounds/811858/) • CC0

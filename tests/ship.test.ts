@@ -50,7 +50,7 @@ test("physical doors block transit until released", () => {
     assert.ok(walk(g, d, 0, 4) && walk(g, d, 0, 20));
     assert.ok(!walk(g, d, 0, 13));
     g.shared = 3;
-    for (let z = 0; z < 22; z += 0.1) assert.ok(walk(g, d, 0, z));
+    for (let z = 0.2; z < 22; z += 0.1) assert.ok(walk(g, d, 0, z));
     g.sealed = 4;
     assert.ok(!walk(g, d, 0, 13));
     assert.ok(!walk(g, d, 2, 24));
@@ -90,9 +90,11 @@ for (const step of [200, 300, 850])
         }
         if (!g.fan && g.knock) {
           send("duct", g.trunk);
+          send("festive");
+          send("heating");
           send("transfer");
-        } else if (!g.comms) send("jack", g.good);
-        else if (!g.fix) continue;
+        } else if (!g.comms) continue;
+        else if (!g.fix) send("confirm");
         else if (!g.shared) send("board");
         else if (!g.leg) {
           send("scan");
@@ -123,3 +125,37 @@ for (const step of [200, 300, 850])
       );
     },
   );
+
+test("Ellis reacts to a solo discovery without taking control of the gauges", async () => {
+  const g = initial("MRT8KX");
+  g.solo = true;
+  g.comms = 1000;
+  g.records[2] = 1200;
+  const line = await transmission(
+    g,
+    { op: "inspect", value: 2 },
+    async (prompt) => {
+      assert.match(prompt, /living beetle/);
+      return "Keep the lid shut. I can hear it from here.";
+    },
+  );
+  assert.match(line, /lid shut/);
+  assert.equal(g.balance, 0);
+});
+test("The opening waits for both and ignores skipped or replayed frames", () => {
+  const g = initial("MRT8KX");
+  g.ready.A = g.ready.B = g.online.A = g.online.B = true;
+  act(g, "A", { op: "start" }, 100);
+  act(g, "B", { op: "slide", value: 4 }, 110);
+  assert.equal(g.slides.B, 0);
+  for (let i = 1; i <= 5; i++) act(g, "A", { op: "slide", value: i }, 200 + i);
+  advance(g, 99000);
+  assert.equal(g.intro, true);
+  assert.equal(g.sampleDue, 0);
+  for (let i = 1; i <= 5; i++)
+    act(g, "B", { op: "slide", value: i }, 100000 + i);
+  assert.equal(g.intro, false);
+  assert.equal(g.start, 100005);
+  act(g, "A", { op: "slide", value: 1 }, 101000);
+  assert.equal(g.start, 100005);
+});

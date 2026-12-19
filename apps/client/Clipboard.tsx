@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  availablePower,
   type Game,
   type Deck,
   other,
@@ -21,30 +22,26 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
   if (!g.wake)
     return {
       key: "watch",
-      title: "24 DEC   /   ROSS SHELF",
+      title: "24 DEC / ROSS SHELF",
       items: [
-        ["Read the card on the sample panel", g.card[d], "Card read"],
-        [
-          b
-            ? "Optional • Dossier behind the diesel"
-            : "Optional • Jonas’s locker in the mess",
-          g.records[b ? 3 : 2],
-          "File saved",
-        ],
-        ["Log a sample when ready", g.checked[d], "Sample logged"],
+        ["Find the card by the sample switch", g.card[d], "Card read"],
+        b
+          ? ["Optional • Read the log at midship", g.logged, "Lock order found"]
+          : [
+              "Optional • Check Jonas’s locker in the mess",
+              g.records[0],
+              "Dispatch found",
+            ],
+        ["Log the midnight sample when ready", g.checked[d], "Sample logged"],
       ],
-      reading:
-        g.checked[d] && !g.checked[p]
-          ? "Waiting for the other sample"
-          : "Off watch until both samples arrive",
+      reading: g.checked[d]
+        ? "Waiting for midnight"
+        : "No rush • Explore the ship",
     };
-  if (!g.comms) {
-    const rings = g.knock
-      ? Math.min(g.trunk, 1 + Math.floor((t - g.knock) / 490))
-      : 0;
+  if (!g.comms)
     return {
       key: "air",
-      title: "01   /   GET ELLIS AIR",
+      title: "GET ELLIS AIR",
       items: b
         ? [
             [
@@ -52,66 +49,65 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
               g.knock,
               "Signal sent",
             ],
-            ["Wait for Maren to start the fan", g.clear, "Air clear"],
-            ["Connect the green intercom socket", g.jack.B, "Line connected"],
+            ["Wait for the gas to clear", g.clear, "Air clear"],
+            ["Pull the intercom reset lever", g.comms, "Intercom live"],
           ]
         : [
             [
-              "Match the vent to the bell count",
+              "Match vent to the bell count",
               g.knock && g.duct === g.trunk,
               "Vent matched",
             ],
-            [
-              "Use FAN to cut the heat and Christmas lights",
-              g.power,
-              "Power free",
-            ],
-            ["Press FAN again to clear Engineering", g.clear, "Air clear"],
-            ["Connect the green intercom socket", g.jack.A, "Line connected"],
+            ["Cut Christmas lights and music", g.festive, "15 kW free"],
+            ["Cut cabin heating", g.heating, "45 kW free"],
+            ["Start the exhaust fan", g.fan, "Fan started"],
           ],
-      reading: g.jack[d]
-        ? "Waiting for the other line"
-        : g.clear
-          ? "Spare lead • on your panel"
-          : g.fan
-            ? "Extracting gas…"
-            : b
-              ? "Vent " + g.trunk + "   /   Space to repeat"
-              : "Bell " +
-                ("● ".repeat(Math.max(0, rings)) || "–") +
-                "   Vent " +
-                (g.duct || "–"),
+      reading: g.clear
+        ? "Ellis • pull RESET under the gauge"
+        : g.fan
+          ? "Clearing gas…"
+          : b
+            ? "Cannot stand • Reach the call bell"
+            : "Bell " +
+              (g.knock
+                ? "● ".repeat(
+                    Math.min(
+                      g.trunk,
+                      1 + Math.max(0, Math.floor((t - g.knock) / 560)),
+                    ),
+                  )
+                : "–") +
+              " / " +
+              availablePower(g) +
+              " kW free • need 70",
     };
-  }
   if (!g.shared)
     return {
       key: "sky",
-      title: "02   /   TWO SKIES",
+      title: "TWO SKIES",
       items: [
         [
           b
-            ? "Use mast scope by air panel · R"
-            : "Listen for Ellis at the mast scope",
+            ? "Raise mast scope by bell · R"
+            : "Watch Ellis’s sights on the centre screen",
           g.moon || g.sun,
-          "Scope active",
+          "First sight",
+        ],
+        [
+          b ? "Centre Moon and Sun · Space" : "Wait for Moon and Sun marks",
+          g.sun && g.moon,
+          "Both marked",
         ],
         [
           b
-            ? "Centre the moon · Space to mark"
-            : "Confirm moon on chart repeater",
-          g.moon,
-          "Moon marked",
+            ? "Let Maren confirm the sights"
+            : "Click CONFIRM SIGHTS on chart panel",
+          g.fix,
+          "Sights confirmed",
         ],
-        [
-          b ? "Find and mark the pale sun" : "Watch for a second sun",
-          g.sun,
-          "Sun marked",
-        ],
-        ["Open the hidden passage on the chart", g.board[d], "Chart accepted"],
+        ["Review the hidden chart", g.board[d], "Accepted"],
       ],
-      reading: b
-        ? "Drag scope to turn • Space to mark"
-        : "Ellis is taking readings • Explore freely",
+      reading: g.fix ? "Passage chart recovered" : "Security cabinets open",
     };
   if (!g.met)
     return {
@@ -200,11 +196,6 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
           b ? "Check the hardwired lamp" : "Flash the wired lamp",
           g.light,
           "Lamp on",
-        ],
-        [
-          b ? "Compare • Match or Mismatch" : "Let Ellis compare call and lamp",
-          g.verified,
-          "Checked",
         ],
         [
           b ? "Open valve under the light" : "Wait for the lit tank to drain",

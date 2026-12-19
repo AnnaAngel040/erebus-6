@@ -68,7 +68,7 @@ export async function handler(event: Event) {
   if (!key) return fail("Room not found");
   let cached: Promise<string> | undefined;
   let signature = "";
-  const deadline = Date.now() + 1500;
+  const deadline = Date.now() + 1050;
   const host = a.op === "host";
   for (let i = 0; i < 5; i++) {
     const t = Date.now();
@@ -89,10 +89,20 @@ export async function handler(event: Event) {
     const g = r.game,
       last = g.chat.at(-1);
     const quick = a.op === "radio" && g.radio === t,
+      discovery =
+        g.solo &&
+        g.comms &&
+        a.op === "inspect" &&
+        a.value !== undefined &&
+        a.value < 8 &&
+        g.records[a.value] === t &&
+        (!g.leg || g.balance === 2),
       typed = a.op === "say" && last?.time === t;
     if (
       deck === "A" &&
-      (quick || (typed && (g.solo || (g.leg === 1 && g.balance < 2))))
+      (quick ||
+        discovery ||
+        (typed && (g.solo || (g.leg === 1 && g.balance < 2))))
     ) {
       const sig = [g.start, g.leg, g.balance, g.calls].join("-");
       if (!cached) {
@@ -106,8 +116,10 @@ export async function handler(event: Event) {
       }
       const line = sig === signature ? await cached : "";
       if (line) {
-        if (quick) g.callText = line;
-        else if (g.solo && !g.leg)
+        if (quick) {
+          g.callText = line;
+          if (g.contradiction === t) g.firstCall = line;
+        } else if (g.solo && (!g.leg || g.balance === 2))
           g.chat = [
             ...g.chat.slice(-4),
             { deck: "B", text: line, time: t + 1 },

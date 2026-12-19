@@ -8,13 +8,14 @@ import { apply, code, room, voicePeer, type Room } from "./rooms";
 
 const files = new Map<string, Buffer>();
 for (const path of readdirSync("dist", { recursive: true, encoding: "utf8" })) {
-  if (/\.(html|js|css|glb|jpg|png|webp|wav|woff2|mp3|svg)$/.test(path))
+  if (/\.(html|json|js|css|glb|jpg|png|webp|wav|woff2|mp3|svg)$/.test(path))
     files.set("/" + path.replaceAll("\\", "/"), readFileSync("dist/" + path));
 }
 const mime: Record<string, string> = {
   ".html": "text/html",
   ".css": "text/css",
   ".js": "text/javascript",
+  ".json": "application/json",
   ".woff2": "font/woff2",
   ".wav": "audio/wav",
   ".webp": "image/webp",
@@ -34,9 +35,12 @@ const server = createServer((req, res) => {
   }
   res.writeHead(200, {
     "Content-Type": mime[extname(path)],
-    "Cache-Control": path.startsWith("/assets/")
-      ? "public,max-age=86400"
-      : "no-cache",
+    "Cache-Control":
+      path.startsWith("/assets/") &&
+      path !== "/assets/audio.json" &&
+      !path.startsWith("/assets/voices/")
+        ? "public,max-age=86400"
+        : "no-cache",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
   });

@@ -25,7 +25,7 @@ export const request = z.object({
     "report",
     "radio",
     "light",
-    "compare",
+
     "pump",
     "host",
     "join",
@@ -38,7 +38,12 @@ export const request = z.object({
     "knock",
     "duct",
     "transfer",
-    "jack",
+    "resetLine",
+    "festive",
+    "heating",
+    "confirm",
+    "slide",
+    "log",
     "azimuth",
     "mark",
     "say",
@@ -66,7 +71,9 @@ export const request = z.object({
 });
 export type Action = z.infer<typeof request>;
 export type Op = Action["op"];
-export const INTRO = 27000;
+export const INTRO = 17000;
+export const availablePower = (g: Game) =>
+  100 - 20 - (g.festive ? 0 : 15) - (g.heating ? 0 : 45);
 export const pad = (n: number) => String(Math.round(n)).padStart(3, "0") + "°";
 export const wrap = (n: number) => ((n % 360) + 360) % 360;
 export const diff = (a: number, b: number) => wrap(a - b + 180) - 180;
@@ -79,6 +86,7 @@ export function initial(code: string) {
     sampleDue: 0,
     solo: false,
     botAt: 0,
+    logged: false,
     checked: { A: false, B: false },
     card: { A: false, B: false },
     met: 0,
@@ -99,7 +107,7 @@ export function initial(code: string) {
     balanceAt: 0,
     radio: 0,
     light: 0,
-    verified: 0,
+    wheels: [0, 0, 0],
     fault: "",
     faultAt: 0,
     drift: 0,
@@ -124,7 +132,14 @@ export function initial(code: string) {
     awake: 0,
     clear: 0,
     good: (Math.floor(seed / 5) % 3) + 1,
-    jack: { A: 0, B: 0 },
+    festive: 0,
+    heating: 0,
+    contradiction: 0,
+    firstCall: "",
+    firstFlash: 0,
+    attack: 0,
+    slides: { A: 5, B: 5 },
+    intro: false,
     comms: 0,
     reveal: 0,
     azimuth: 265,
@@ -145,7 +160,7 @@ export const failed = (g: Game, d: Deck) =>
 export const star = (g: Game, sun: boolean) =>
   sun ? g.axis + g.offset : g.axis + 180 - g.offset;
 export function advance(g: Game, t: number) {
-  if (!g.start) return;
+  if (!g.start || g.intro) return;
   if (!g.sampleDue && g.checked.A && g.checked.B)
     g.sampleDue = Math.max(g.start + INTRO - 9800, t);
   if (!g.wake && g.sampleDue && t >= g.sampleDue + 9800) {
@@ -171,7 +186,7 @@ export function advance(g: Game, t: number) {
   for (const d of ["A", "B"] as const) updateField(g, d, t);
   if (g.light && t - g.light >= pressureLimit && g.online.A && g.online.B)
     resetPressure(g, t, "Pressure too high • safety valve opened");
-  if (g.fan && !g.clear && t - g.fan >= 3000) g.awake = g.clear = t;
+  if (g.fan && !g.clear && t - g.fan >= 4000) g.awake = g.clear = t;
 }
 export function act(g: Game, d: Deck, a: Action, t: number) {
   const b = d === "B",
@@ -190,9 +205,20 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     g.online.B &&
     g.ready.A &&
     g.ready.B
-  )
+  ) {
     g.start = t;
+    g.slides = { A: 0, B: g.solo ? 5 : 0 };
+    g.intro = true;
+  }
   if (!g.start) return;
+  if (g.intro) {
+    if (op === "slide" && v === g.slides[d] + 1 && v <= 5) g.slides[d] = v;
+    if (g.slides.A === 5 && g.slides.B === 5) {
+      g.intro = false;
+      g.start = t;
+    }
+    return;
+  }
   if (op === "replay" && g.end && t >= g.end + 5000) {
     g.replay[d] = true;
     if (g.replay.A && (g.solo || g.replay.B))
@@ -202,6 +228,8 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
         ready: g.ready,
         solo: g.solo,
         start: t,
+        intro: true,
+        slides: { A: 0, B: g.solo ? 5 : 0 },
       });
     return;
   }
@@ -224,6 +252,7 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     if (g.solo && d === "A" && g.suit.B.vote) g.suit.B.vote = v;
     if (g.suit.A.vote && g.suit.B.vote) g.end = t;
   }
+  if (op === "log" && near(g, d, 1.14, 11.97, 2.75)) g.logged = true;
   if (op === "card") g.card[d] = true;
   if (
     op === "pose" &&
@@ -268,26 +297,14 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
   ) {
     if (!b && op === "radio" && !g.radio) {
       g.radio = t;
-      g.callText = "Drain tank " + (pressure(g).call + 1) + ".";
+      if (pressure(g).changed && !g.contradiction) g.contradiction = t;
+      g.callText = "Ellis, open tank " + (pressure(g).call + 1) + ".";
+      if (g.contradiction === t) g.firstCall = g.callText;
     }
     if (!b && op === "light" && g.radio && !g.light) g.light = t;
-    if (
-      b &&
-      op === "compare" &&
-      g.light &&
-      !g.verified &&
-      (v === 0 || v === 1)
-    ) {
-      if (v === Number(pressure(g).changed)) g.verified = t;
-      else
-        resetPressure(
-          g,
-          t,
-          "Wrong comparison • check the light against the call",
-        );
-    }
-    if (b && op === "pump" && g.verified && v !== undefined && v < 3) {
+    if (b && op === "pump" && g.light && v !== undefined && v < 3) {
       if (v === pressure(g).tank) {
+        g.wheels[v] = t;
         g.balance++;
         g.balanceAt = t;
         resetPressure(g, t, "");
@@ -306,9 +323,12 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
       g.scan = t;
     if (b && op === "beam" && g.drift) {
       if (g.beam && t - g.beam < 2400) {
-        g.crash = t;
+        g.attack = g.crash = t;
         g.report = g.scan = g.beam = g.drift = 0;
-      } else g.beam = t;
+      } else {
+        g.beam = t;
+        g.firstFlash ||= t;
+      }
     }
     if (
       b &&
@@ -350,19 +370,19 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     if (mimic) g.calls++;
   }
   if (!b && !g.fan && atPanel(g, d)) {
-    if (!g.power && op === "duct" && v && v <= 4) g.duct = v;
+    if (op === "duct" && v && v <= 4) g.duct = v;
+    if ((op === "festive" || op === "heating") && !g[op]) {
+      g[op] = t;
+      if (availablePower(g) >= 70) g.power = t;
+    }
     if (op === "transfer") {
-      if (g.power) g.fan = t;
-      else if (g.knock && g.duct === g.trunk) g.power = t;
+      if (g.knock && g.duct === g.trunk && availablePower(g) >= 70) g.fan = t;
       else g.trip = t;
     }
   }
-  if (op === "jack" && atPanel(g, d) && g.clear && !g.comms && v === g.good) {
-    g.jack[d] = v;
-    if (g.jack.A === g.good && g.jack.B === g.good) {
-      g.comms = t;
-      g.reveal = t + 2200;
-    }
+  if (b && op === "resetLine" && g.clear && !g.comms && atPanel(g, d)) {
+    g.comms = t;
+    g.reveal = t + 2200;
   }
   if (!g.reveal || t < g.reveal || g.fix) return;
   if (!near(g, d, b ? -3.62 : 0, b ? 22.52 : -0.64)) return;
@@ -373,9 +393,9 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     else if (Math.abs(diff(g.azimuth, star(g, true))) <= 2) g.sun = t;
     else g.scopeMiss = g.miss = t;
   }
-  if (g.moon && g.sun) {
+  if (!b && op === "confirm" && g.moon && g.sun) {
     g.fix = t;
-    g.chart = t + 4400;
+    g.chart = Math.max(t + 1050, g.sun + 5800);
   }
 }
 
@@ -398,7 +418,7 @@ export function pressure(g: Game) {
 function resetPressure(g: Game, t: number, reason: string) {
   g.fault = reason;
   g.faultAt = reason ? t : 0;
-  g.radio = g.light = g.verified = 0;
+  g.radio = g.light = 0;
 }
 
 export function atPanel(g: Game, d: Deck) {

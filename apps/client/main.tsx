@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./style.css";
+import { Prologue } from "./Prologue";
 import { Briefing, Watch } from "./Watch";
 import { connect, useWire, now, leave, send } from "./net";
 import { unlock, sound, click, volume } from "./audio";
@@ -84,7 +85,7 @@ function App() {
   useEffect(() => {
     Promise.all([
       load(),
-      ...["bridge", "engine", "cold", "moon", "gate", "astern"].map((name) => {
+      ...["bridge", "engine", "gate"].map((name) => {
         const img = new Image();
         img.src = "/" + name + ".webp";
         return img.decode().catch(() => {});
@@ -93,7 +94,7 @@ function App() {
     const id = setInterval(() => {
       const s = useWire.getState();
       if (s.game?.start) clock(now());
-      sound(s.game?.start ? s.game : undefined, s.deck);
+      sound(s.game?.start && !s.game.intro ? s.game : undefined, s.deck);
     }, 100);
     function wake() {
       unlock();
@@ -278,7 +279,10 @@ function App() {
           </footer>
         </main>
       ) : (
-        g && (
+        g &&
+        (g.intro ? (
+          <Prologue g={g} d={d} reduced={reduced} />
+        ) : (
           <Watch
             g={g}
             d={d}
@@ -288,7 +292,7 @@ function App() {
             menu={() => M("settings")}
             exit={exit}
           />
-        )
+        ))
       )}
       {modal && (
         <div className="cover">

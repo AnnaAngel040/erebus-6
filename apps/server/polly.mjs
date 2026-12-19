@@ -5,14 +5,10 @@ import { createHash } from "node:crypto";
 const client = new PollyClient({});
 await mkdir("build", { recursive: true });
 const lines = JSON.parse(await readFile("packages/lines.json", "utf8"));
-const voices = {
-  Maren: "Joanna",
-  Ellis: "Matthew",
-  "Cabin OS": "Amy",
-  "Survey 03": "Brian",
-  "Directorate–6": "Ruth",
-};
+await mkdir("public/assets/voices", { recursive: true });
+const voices = { "Cabin OS": "Amy", "Directorate–6": "Ruth" };
 for (const [key, [actor, Text]] of Object.entries(lines)) {
+  if (!Object.hasOwn(voices, actor)) continue;
   const input = {
     VoiceId: voices[actor],
     Text,
@@ -21,7 +17,7 @@ for (const [key, [actor, Text]] of Object.entries(lines)) {
     SampleRate: "16000",
   };
   const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
-  const file = "public/speech/" + key + ".wav",
+  const file = "public/assets/voices/" + key + ".wav",
     cache = "build/" + key + ".polly";
   if (
     (await readFile(cache, "utf8").catch(() => "")) === hash &&

@@ -12,8 +12,6 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
     if (at && t >= at + offset) cues.push([at + offset, id, duration]);
   }
   add(g.start, "holiday", 100, 5700);
-  add(g.start, "maren", 5900);
-  add(g.start, "ellis", 10900);
   add(g.sampleDue, "shelf", 0);
   add(g.sampleDue, "lock", 4900);
   add(g.wake, "seal", 2900);
@@ -29,17 +27,29 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
   add(g.met, "meet", 0, 2400);
   add(g.met, "meet2", 2400, 5300);
   add(g.met, "tape", 7800, 6500);
-  add(g.met, "reaction", 14300, 3700);
+  add(g.firstFlash, "kill", 50, 1930);
+  add(g.firstFlash, "why", 1990, 1410);
+  add(g.firstFlash, "reaction", 3400, 4410);
   if (g.leg === 1) {
-    add(g.legAt, "shock", 0, 4800);
-    add(g.legAt, "rush", 4800, 5900);
+    const impact = Math.max(g.firstFlash + 7810, g.legAt);
+    add(impact, "shock", 0, 4800);
+    add(impact, "rush", 4800, 5900);
   }
-  if (g.sealed) add(Math.max(g.sealed, g.legAt + 10700), "lamp", 0, 5700);
-  if (g.balance === 2) add(g.balanceAt, "ground", 0, 7300);
+  if (g.sealed)
+    add(
+      Math.max(g.sealed, g.legAt + 10700, g.firstFlash + 18510),
+      "lamp",
+      0,
+      5700,
+    );
+  if (g.balance === 2) {
+    add(g.balanceAt, "ground", 0, 8830);
+    add(g.balanceAt, "leave", 8900, 5840);
+  }
   add(g.split, "trees", 0, 5400);
-  add(g.split, "cliffs", 5500, 5300);
-  add(g.records[0], "chartroom", 0, 6200);
-  add(g.records[1], "core", 0, 5200);
+  add(g.split, "cliffs", 5500, 9100);
+  add(g.records[1], "chartroom", 0, 6200);
+  add(g.records[2], "core", 0, 5200);
   add(
     g.records[d === "A" ? 4 : 5],
     d === "A" ? "shelterA" : "shelterB",
@@ -54,6 +64,12 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
   );
   if (g.records[8] && t - g.records[8] < 18600) cues.length = 0;
   add(g.records[8], "jonasFinal", 0, 18600);
+  if (g.contradiction && t - g.contradiction < 7800 && !g.end) {
+    cues.length = 0;
+    add(g.contradiction, "azoth", 0, 2260);
+    add(g.contradiction, "deny", 2350, 2530);
+    add(g.contradiction, "who", 5860, 1940);
+  }
   add(g.end, reply(g), 0, 4800);
   const [at, id, length] = cues.sort((a, b) => b[0] - a[0])[0] || [
     0,
@@ -73,9 +89,9 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
   useEffect(() => stopSpeech, []);
   if (!active) return null;
   return (
-    <div className="dialogue">
+    <div className="dialogue" data-actor={lines[id][0]} aria-live="polite">
       <b>{lines[id][0]}</b>
-      {lines[id][1]}
+      {id === "azoth" ? g.firstCall || lines[id][1] : lines[id][1]}
     </div>
   );
 }

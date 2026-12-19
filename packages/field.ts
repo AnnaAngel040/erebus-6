@@ -21,6 +21,11 @@ export const suit = () => ({
   charge: 0,
   trail: 0,
 });
+export function predatorState(f: ReturnType<typeof suit>, now: number) {
+  if (now < f.charge) return "CHARGE";
+  if (f.attention > 0.05 || now < f.trail) return "ALERT";
+  return "STATUE_IDLE";
+}
 export function area(g: Game, d: Deck) {
   const [x, z] = g.pose[d],
     r = Math.abs(x),
@@ -164,7 +169,7 @@ export function updateField(g: Game, d: Deck, t: number) {
       ? "Hypothermia"
       : d === "A"
         ? "Sentinel strike"
-        : "Marsh predator";
+        : "Coastal predator";
     g.pose[d] = [s * (u - 1.65), ez + v, (-s * Math.PI) / 2];
     Object.assign(f, {
       cause,
@@ -195,13 +200,18 @@ export function canInspect(g: Game, d: Deck, id: number) {
     )
       return;
   } else if (id < 4) {
+    if (id !== 0 && !g.comms) return false;
     const [a, b] = [
+      [3.26, 7.14],
       [-5.36, 9.6],
       [5.36, 14.65],
-      [3.26, 7.14],
       [3.1, 27.94],
     ][id];
-    if (Math.hypot(x - a, z - b) > 2.42 || (id < 2 && Math.abs(x) < 2)) return;
+    if (
+      Math.hypot(x - a, z - b) > 2.42 ||
+      ((id === 1 || id === 2) && Math.abs(x) < 2)
+    )
+      return;
   } else {
     const i = id < 6 ? 0 : 1,
       [a, b] = camps(d)[i];

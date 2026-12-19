@@ -71,7 +71,7 @@ try {
       if (Date.now() > end) {
         await snap(a, "failA");
         await snap(b, "failB");
-        throw Error(label + " " + JSON.stringify(state));
+        throw Error(label + " at " + JSON.stringify(state?.pose));
       }
     }
   };
@@ -131,11 +131,21 @@ try {
     } else await p.mouse.click(sx, sy);
     await sleep(240);
   };
+  for (let k = 0; k < 5; k++) {
+    await pair((p) => p.locator(".reel button").waitFor());
+    await sleep(640);
+    if (k === 2) await pair((p, A) => snap(p, A ? "maren-reel" : "ellis-reel"));
+    await pair((p) => p.locator(".reel button").click());
+    await wait(
+      () => state.slides.A === k + 1 && state.slides.B === k + 1,
+      "frames",
+    );
+  }
   await sleep(5100);
   await snap(a, "bridge");
   await snap(b, "engine");
-  await Promise.all([walk(a, 0, -1.5), walk(b, 1, 24.1)]);
-  await Promise.all([walk(a, 1, 1), walk(b, 0, -2)]);
+  await Promise.all([walk(a, 1, 1), walk(b, 1, 24.1)]);
+  await Promise.all([walk(a, 0, -1.5), walk(b, 0, -2)]);
   await tap(a, -1.074, 1.43, -0.5);
   await tap(b, -1.574, 1.43, 22.71);
   await wait(() => state.checked.A && state.checked.B, "sample");
@@ -145,14 +155,13 @@ try {
   await b.keyboard.press("Space");
   await sleep(2200);
   for (let i = 0; i < state.trunk; i++) await tap(a, -2.03, 1.045, -0.5);
-  await tap(a, -1.768, 1.045, -0.5);
+  await tap(a, -1.452, 0.597, -0.452);
+  await tap(a, -1.11, 0.597, -0.452);
   await tap(a, -1.768, 1.045, -0.5);
   await wait(() => state.awake, "fan");
   await sleep(880);
-  await pair((p, A) =>
-    tap(p, (A ? -1.5 : -2) + (state.good - 1) * 0.21, 0.6, A ? -0.551 : 22.659),
-  );
-  await wait(() => state.comms, "jacks");
+  await tap(b, -1.806, 0.597, 22.758);
+  await wait(() => state.comms, "reset");
   await a.keyboard.down("t");
   await sleep(1800);
   await a.keyboard.up("t");
@@ -176,9 +185,12 @@ try {
     await sleep(420);
   }
   await sight(state.axis + 180 - state.offset);
+  await snap(b, "lunar");
   await sight(state.axis + state.offset);
   await wait(() => state.sun && state.moon, "marks");
-  await wait(() => state.fix, "fix");
+  await walk(a, 0, 0);
+  await tap(a, -0.28, 1.3, -0.56);
+  await wait(() => state.fix, "confirm");
   await pair((p) => p.locator(".chart button").click());
   await wait(() => state.shared, "door");
 

@@ -3,70 +3,41 @@
     "Cabin OS",
     "Happy Christmas, Erebus Six. Midnight sample due. Two contractors on watch."
   ],
-  "maren": [
-    "Maren",
-    "Ellis, have you eaten? The cook’s left enough for four."
-  ],
-  "ellis": [
-    "Ellis",
-    "Only two plates. The other two are packed to go. Who’s collecting them out here?"
-  ],
-  "shelf": [
-    "Ellis",
-    "Maren, the shelf just split. Why are we speeding up?"
-  ],
+  "shelf": ["Ellis", "Maren, the shelf just split. Why are we speeding up?"],
   "lock": [
-    "Directorate–6",
-    "Breach zero four. Remote lock accepted. Pressure loss imminent."
+    "Cabin OS",
+    "Breach 04 detected. Queued 23:38 remote lock executing. Pressure drop imminent."
   ],
   "seal": [
-    "Directorate–6",
-    "Containment sealed. Fire suppression gas in Engineering. Crew member down."
+    "Cabin OS",
+    "Containment sealed. Engineering halon active. Occupant down."
   ],
   "rescue": [
     "Maren",
-    "Ellis? Ring the bell if you can hear me. I can cut the heat and get you air."
+    "Ellis? Can you hear me? Ring the bell. I’ll get you air."
   ],
-  "breath": [
-    "Ellis",
-    "Can’t get up. I can just reach the bell."
-  ],
-  "air": [
-    "Ellis",
-    "I can breathe. Give me a second."
-  ],
+  "breath": ["Ellis", "Can’t stand. I can reach the bell."],
+  "air": ["Ellis", "I can breathe. Give me a second."],
   "cable": [
     "Maren",
-    "There’s a spare line here. Green socket. I hope yours still works."
+    "Ellis, pull the reset lever by the bell. I need to hear you."
   ],
   "fault": [
     "Cabin OS",
-    "Position invalid. Latitude exceeds ninety degrees south."
+    "GPS invalid. Latitude exceeds ninety degrees south. Compass failure."
   ],
   "siphon": [
     "Ellis",
-    "The Directorate sent the lock order at eleven thirty-eight. Before the ice broke."
+    "They queued the lock at eleven thirty-eight. They knew."
   ],
-  "pull": [
-    "Maren",
-    "That rush dragged us through. Get your eye to the mast scope. Tell me what you see."
-  ],
+  "pull": ["Maren", "Look through the mast scope. What’s out there?"],
   "sun": [
     "Ellis",
-    "Our moon’s behind us. That pale sun ahead… Maren, where are we?"
+    "Maren… our Moon’s behind us. And there’s a white sun dead ahead. Where the hell are we?"
   ],
-  "gate": [
-    "Directorate–6",
-    "Sentinel’s Gate. Transit unauthorized."
-  ],
-  "jonas": [
-    "Maren",
-    "Jonas drew that channel. Survey Three made it through."
-  ],
-  "meet": [
-    "Ellis",
-    "Your hands are freezing."
-  ],
+  "gate": ["Directorate–6", "Sentinel’s Gate. Transit unauthorized."],
+  "jonas": ["Maren", "Jonas drew that channel. Survey Three made it through."],
+  "meet": ["Ellis", "Your hands are freezing."],
   "meet2": [
     "Maren",
     "Had to kill the heat. Listen. I got the end of their distress tape."
@@ -75,33 +46,27 @@
     "Survey 03",
     "We left the spotlight on. Taller than men. They stood like statues until the beam hit them."
   ],
-  "reaction": [
-    "Ellis",
-    "Sentinel penguins. One short flash, then dark."
-  ],
+  "reaction": ["Ellis", "The one on the left wasn’t there a second ago."],
   "shock": [
     "Cabin OS",
-    "Aether twenty-one percent. Azoth rising. Ballast pipe rupture."
+    "Atmospheric integrity critical. Aether twenty-one percent. Ballast manifold rupture."
   ],
-  "rush": [
-    "Maren",
-    "Get down to the tanks. Ellis? Why can I hear two of you?"
-  ],
+  "rush": ["Maren", "Ellis, get below. I’ll send the number down the line."],
   "lamp": [
     "Ellis",
-    "Something’s on the line. Flash the lights over the tanks. I’ll trust those."
+    "Flash the light above the tank too. Something’s wrong with the radio."
   ],
   "ground": [
     "Cabin OS",
-    "Grounded beyond Sentinel’s Gate. Aether twelve percent. Exterior exits unlocked."
+    "Vessel grounded. Aether twelve percent. Main transceiver destroyed. Cabin heating failed. External Survey 03 carrier detected."
   ],
   "trees": [
     "Maren",
-    "There are trees past the marsh. Something huge is moving in the trees."
+    "Ellis… there are trees past the ice. Something huge is moving in the treeline."
   ],
   "cliffs": [
     "Ellis",
-    "All I see is black rock. Something’s answering the sonar underneath us."
+    "What trees?! I’m staring at black cliffs like teeth. We walked off the same hull, Maren. The Aether split us across two Gates!"
   ],
   "core": [
     "Ellis",
@@ -120,15 +85,15 @@
     "The relay’s still working. Get both halves of the signal. Follow the red cable into the ice."
   ],
   "sundial": [
-    "Ellis",
-    "Two suns over Akupara. But only Earth has a moon."
+    "Maren",
+    "Two shadows from one pole. Two suns over Akupara. And only Earth has a moon."
   ],
   "bleed": [
     "Survey 03",
     "Men and Nevice. Those flowers are following us. Zurzura reports Blemmyae. No heads. Their eyes are in their chests."
   ],
   "jonasFinal": [
-    "Survey 03",
+    "Jonas",
     "We let the fleet think we were guarding a border. Every time we open it, Earth loses Aether. When it thins, their voices get through. Then their bodies. I sealed the far door myself. There were wet tracks on our side."
   ],
   "sealedReply": [
@@ -146,5 +111,46 @@
   "fleetReply": [
     "Survey 03",
     "Erebus, this is your pilot. Look down. I’m under your keel."
+  ],
+  "officer": ["Archive • Officer", "How far does it go?"],
+  "surveyor": [
+    "Archive • Surveyor",
+    "We stopped measuring after the third week."
+  ],
+  "station": [
+    "Ross Radio",
+    "For the crews spending Christmas at sea, we hope you’re somewhere warm, somewhere safe, and somewhere with people you love."
+  ],
+  "voicemail": [
+    "Home • voicemail",
+    "Mum, I saved you a cracker. You promised you’d be back before New Year."
+  ],
+  "box": [
+    "Ellis • maintenance log",
+    "A new box on the steam line. Fresh bolts. Why’s it sweating?"
+  ],
+  "cook": [
+    "Ellis",
+    "The cook’s left four dinners. Did we pick up two more people while I was asleep?"
+  ],
+  "plates": ["Maren", "There’s only us. Ask him."],
+  "left": ["Ellis", "He went ashore yesterday."],
+  "orders": ["Maren", "Did you get the revised orders?"],
+  "pay": ["Ellis", "The ones where we get paid double for collecting snow?"],
+  "page": ["Maren", "There’s a second page. Hold on."],
+  "cardRead": [
+    "Jonas",
+    "Maren — If they sent you south again, they already chose what they’re willing to lose. Check my locker. Don’t let them separate you. — Jonas"
+  ],
+  "lastSaw": ["Maren", "When did you last see Jonas?"],
+  "years": ["Ellis", "Before Survey 03 went out. Eleven years ago."],
+  "kill": ["Ellis", "Maren… kill that light."],
+  "why": ["Maren", "Why?"],
+  "azoth": ["Maren • second signal", "Ellis, open tank three."],
+  "deny": ["Maren", "I didn’t say anything."],
+  "who": ["Ellis", "Then who did?"],
+  "leave": [
+    "Ellis",
+    "We’ll freeze in here. The shortwave masts outside are our only way to reach the fleet."
   ]
 }

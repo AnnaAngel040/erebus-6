@@ -10,6 +10,8 @@ import { worlds } from "../../packages/collision";
 import { guide } from "../../packages/ship";
 
 export function bot(g: Game, t: number) {
+  if (g.intro) return;
+  if (g.split && g.suit.A.attention > 0.35) act(g, "B", { op: "decoy" }, t);
   if (t - g.botAt < 190 || !g.online.A) return;
   const dt = Math.min(0.9, (t - g.botAt) / 1000);
   g.botAt = t;
@@ -36,7 +38,7 @@ export function bot(g: Game, t: number) {
     g.pose.B = [nx, nz, a.yaw];
     return;
   }
-  if (!g.comms) doIt("jack", g.good);
+  if (!g.comms) doIt("resetLine");
   else if (!g.fix) {
     if (t < g.reveal + 4000) return;
     if (!g.moon) doIt("mark", star(g, false));
@@ -54,7 +56,6 @@ export function bot(g: Game, t: number) {
     else if (!g.records[7]) doIt("inspect", 7);
     else if (g.records[8] && g.suit.A.vote) doIt("verdict", g.suit.A.vote);
   } else if (g.light && t - g.light > 2000) {
-    if (!g.verified) doIt("compare", Number(pressure(g).changed));
-    else if (t - g.verified > 1700) doIt("pump", pressure(g).tank);
+    if (t - g.light > 3700) doIt("pump", pressure(g).tank);
   }
 }

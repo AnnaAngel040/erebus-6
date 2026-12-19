@@ -20,6 +20,7 @@ export function Film() {
       proj: { value: new T.Matrix4() },
       frost: { value: 0 },
       fringe: { value: 0 },
+      time: { value: 0 },
       air: { value: 0 },
       dark: { value: 0 },
     };
@@ -31,7 +32,7 @@ export function Film() {
  void main(){tc=uv;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader: `uniform sampler2D picture,depthBuffer;
  uniform vec2 pixel;
- uniform float air,dark,frost,fringe;
+ uniform float time,air,dark,frost,fringe;
  uniform mat4 proj;
  varying vec2 tc;
  vec3 viewPoint(vec2 p){
@@ -67,14 +68,14 @@ export function Film() {
   c*=1.-.23*dark;
   c=pow(max(c,vec3(0.)),vec3(1.07,1.05,1.03));
   c+=vec3(.0015,.003,.005);
-  c*=1.-.23*min(1.,edge);
+  c*=1.-.39*smoothstep(.29,1.93,edge);
   float vein=abs(sin(49.*v.x+11.*sin(7.*v.y))+sin(38.*v.y+8.*sin(6.*v.x)));
   float ice=smoothstep(1.42-.97*frost,1.79-.84*frost,max(abs(v.x),abs(v.y))+.23*hash+.11*vein);
   c=mix(c,vec3(.48,.77,1.)*(.46+.38*hash+.16*vein),frost*ice*.85);
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor.rgb+=(hash-.5)*.019;
+  gl_FragColor.rgb+=(fract(hash+floor(time*18.)*.618034)-.5)*.024;
  }`,
     });
     return {
@@ -117,10 +118,15 @@ export function Film() {
     target.setSize(size.x, size.y);
     uniforms.pixel.value.set(1 / size.x, 1 / size.y);
     uniforms.proj.value.copy(camera.projectionMatrixInverse);
+    uniforms.time.value += dt;
     uniforms.frost.value = g ? Math.max(0, 1 - g.suit[deck].heat / 65) : 0;
     uniforms.fringe.value =
       g && !localStorage.reduced?.includes("true")
-        ? Math.max(g.leg ? 0.31 : 0, g.suit[deck].attention)
+        ? Math.max(
+            g.leg ? 0.35 : 0,
+            g.radio ? 0.96 : 0,
+            g.suit[deck].charge > Date.now() ? 1.38 : g.suit[deck].attention,
+          )
         : 0;
     uniforms.air.value = g?.outside[deck] ? 1 : 0;
     uniforms.dark.value =

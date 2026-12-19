@@ -22,7 +22,7 @@ type Obstacle = {
   active?: (g: Game) => boolean;
   cover: boolean;
 };
-const radius = 0.235;
+export const radius = 0.38;
 const bin = (x: number, z: number) =>
   Math.floor(x / 4) * 100 + Math.floor(z / 4);
 // Grounded movement in a height field. Each solid has a footprint, elevation and effective height.
@@ -74,6 +74,7 @@ export class CollisionWorld {
     block("bridge aft", -2.9, 4, 3.8, 0.16);
     block("galley jamb", 1.37, 4, 0.74, 0.16);
     block("galley jamb", 3.98, 4, 1.64, 0.16);
+    block("galley partition", 1.112, 5.98, 0.114, 3.96);
     block("galley", 4.8, 5.98, 0.14, 4);
     block("galley", 2.96, 7.88, 3.7, 0.14);
     block("bunks", 4.24, 6.5, 0.86, 2.31, 2.25);
@@ -155,6 +156,16 @@ export class CollisionWorld {
       h: number,
       c = true,
     ) => block(id, s * r, z + q, w, b, h, undefined, c);
+    if (d === "A")
+      for (let i = 0; i < 3; i++)
+        land(
+          "carved marker",
+          camps(d)[0][0] + 0.3 + 1.24 * i,
+          camps(d)[0][1] - 3.35,
+          0.63,
+          0.56,
+          1.2,
+        );
     for (const [r, q, w] of rocks(d)) {
       for (let j = -4; j <= 4; j++)
         land(

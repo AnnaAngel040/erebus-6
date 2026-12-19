@@ -28,7 +28,7 @@ for (const d of ["A", "B"] as const) {
           [4.39, 14.65],
           [0, 14.65],
           [0, 24.09],
-          [-3.65, 24.09],
+          [-3.48, 24.09],
           [0, 24.09],
           [0, 26.96],
           [3.24, 26.96],
@@ -42,15 +42,16 @@ for (const d of ["A", "B"] as const) {
           assert.ok(w.sweep(g, a, b, x, z));
         }
         g.start = 100;
+        g.comms = phase;
         for (const [id, [x, z]] of [
+          [2.82, 6.53],
           [-4.33, 9.6],
           [4.39, 14.65],
-          [2.82, 6.53],
           [3.24, 26.96],
         ].entries()) {
           g.pose[d] = [x, z, 0];
           act(g, d, { op: "inspect", value: id }, 5000);
-          assert.ok(g.records[id]);
+          assert.equal(!!g.records[id], !!phase || id === 0);
         }
       }
     },

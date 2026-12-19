@@ -26,7 +26,7 @@ buildSync({
   outfile: "build/lambda/index.js",
   minify: true,
 });
-const modelId = process.env.BEDROCK_MODEL_ID || "amazon.nova-micro-v1:0";
+const modelId = process.env.BEDROCK_MODEL_ID || "amazon.nova-lite-v1:0";
 const authority = new Lambda(stack, "Authority", {
   runtime: Runtime.NODEJS_22_X,
   handler: "index.handler",

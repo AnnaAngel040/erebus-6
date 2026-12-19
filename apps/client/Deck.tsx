@@ -44,6 +44,7 @@ function Controls(props: Props) {
       pitch = -0.26,
       down = false,
       drag = false,
+      beamStart = 0,
       held = "",
       over = "",
       last = 0,
@@ -66,7 +67,9 @@ function Controls(props: Props) {
     }
     const ray = new Raycaster(),
       mouse = new Vector2();
-    let rendezvous = 0;
+    let rendezvous = 0,
+      bearing = yaw,
+      tilt = pitch;
     function pick(e?: PointerEvent) {
       const b = el.getBoundingClientRect();
       if (!e) mouse.set(0, 0);
@@ -90,6 +93,10 @@ function Controls(props: Props) {
       if (e.button !== 0) return;
       down = true;
       held = over;
+      if (held === "beam") {
+        beamStart = now();
+        latest.current.onUse(held);
+      }
       last = 0;
     }
     function move(e: PointerEvent) {
@@ -123,13 +130,15 @@ function Controls(props: Props) {
       } else pick(e);
     }
     function release() {
+      beamStart = 0;
       down = drag = false;
       held = "";
       keys.clear();
     }
     function up(e: PointerEvent) {
       if (drag && !latest.current.paused) pick(e);
-      if (!drag && down && !latest.current.paused) {
+      beamStart = 0;
+      if (!drag && down && held !== "beam" && !latest.current.paused) {
         pick(e);
         if (over) latest.current.onUse(over);
       }
@@ -150,12 +159,16 @@ function Controls(props: Props) {
 
       if (e.code === "KeyE") {
         if (!over) pick();
+        if (over === "beam") beamStart = now();
         if (over) latest.current.onUse(over);
       }
     }
     function lift(e: KeyboardEvent) {
       keys.delete(e.code);
-      if (e.code === "KeyE") held = "";
+      if (e.code === "KeyE") {
+        held = "";
+        beamStart = 0;
+      }
     }
     function scroll(e: WheelEvent) {
       if (
@@ -197,11 +210,17 @@ function Controls(props: Props) {
         spawn = g.start + g.wake + g.suit[deck].rescue;
         [x, z, yaw] = g.pose[deck];
         pitch = !g.wake && !g.suit[deck].rescue ? -0.094 : -0.26;
+        bearing = yaw;
+        tilt = pitch;
         release();
         sent = "";
         camera.position.set(x, floorAt(x, z) + 1.53, z);
       }
       if (p.paused) release();
+      if (beamStart && t - beamStart > 1180) {
+        beamStart = 0;
+        p.onUse("beam");
+      }
       const stateKey = [
         !!g.wake,
         !!g.clear,
@@ -214,10 +233,7 @@ function Controls(props: Props) {
         clean();
         debugKey = stateKey;
         for (const ob of world.active(g)) {
-          const h = new Box3Helper(
-            ob.box,
-            ob.active ? 0xff5333 : ob.cover ? 0xffba44 : 0x66ffdc,
-          );
+          const h = new Box3Helper(ob.box, 0xff3126);
           for (const m of Array.isArray(h.material)
             ? h.material
             : [h.material]) {
@@ -293,8 +309,12 @@ function Controls(props: Props) {
       );
       camera.position.x = x;
       camera.position.z = z;
+      const damp = slow ? 1 : 1 - Math.exp(-dt * 23);
+      bearing +=
+        Math.atan2(Math.sin(yaw - bearing), Math.cos(yaw - bearing)) * damp;
+      tilt += (pitch - tilt) * damp;
       camera.rotation.set(
-        pitch +
+        tilt +
           look * 0.36 +
           (g.hatch[deck] && Math.abs(x) > 2
             ? Math.min(1, (Math.abs(x) - 2) / 6) *
@@ -306,7 +326,7 @@ function Controls(props: Props) {
             ? 0
             : Math.min(1, Math.max(0, 1 - (t - g.wake) / 4000)) * 0.32) +
           shake,
-        yaw * (1 - look) + look * Math.atan2(x, z + 10),
+        bearing * (1 - look) + look * Math.atan2(x, z + 10),
         downB ? -0.26 : shake,
         "YXZ",
       );
