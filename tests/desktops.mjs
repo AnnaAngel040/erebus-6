@@ -63,7 +63,7 @@ export async function desktops(port, sockets, solo) {
       "http://127.0.0.1:" + port + (d === "A" ? "" : "/?room=" + last.code),
     );
     await p
-      .getByText(d === "A" ? "Host expedition" : "Connect to Deck B")
+      .getByText(d === "A" ? "Multiplayer expedition" : "Connect to Deck B")
       .click();
     await p.locator(".brief").waitFor();
   }
@@ -80,10 +80,9 @@ export async function desktops(port, sockets, solo) {
   }
   async function begin() {
     await launch("A");
-    if (solo) await pages.A.getByText("Solo •").click();
+    if (solo) await pages.A.getByText("Start single-player mode").click();
     else await launch("B");
     const both = (fn) => Promise.all(Object.values(pages).map(fn));
-    await both((p) => p.getByText("I'm ready").click());
     await pages.A.getByText("Begin expedition").click();
     for (let i = 0; i < 5; i++) {
       await both((p) =>
@@ -94,10 +93,15 @@ export async function desktops(port, sockets, solo) {
         ),
       );
       if (i === 2 || i === 4) await snap("reel-" + i);
-      await both((p) => p.locator(".reel button").click());
+      await both((p) => p.locator(".reel footer button:last-child").click());
       await pages.A.waitForTimeout(300);
     }
     await both((p) => p.locator("main.play").waitFor());
+    await both((p) =>
+      p.locator(".loading").waitFor({ state: "detached", timeout: 90000 }),
+    );
+    assert.ok(last.loaded.A && last.loaded.B && last.card.A && last.card.B);
+    await snap("watch");
     automated = true;
     await pages.A.waitForTimeout(800);
     assert.ok(!last.intro && last.start);

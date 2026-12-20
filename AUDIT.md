@@ -4,16 +4,16 @@ This review contains spoilers. The story follows the supplied Gaia blueprint. Th
 
 ## The opening
 
-The two players advance five frames at their own pace. Neither loses time while the other reads. In the third frame Maren hears from home, while Ellis sees a sweating metal box on the steam line. Their first shared joke about the cook becomes evidence in Jonas’s locker.
+The two players advance five frames at their own pace. Neither loses time while the other reads. In the third frame Maren hears from home, while Ellis sees a sweating metal box on the steam line. Their first shared joke about the cook becomes evidence in Jonas’s locker. The fifth frame records the card for that player. A waiting reader can revisit their role clue. Replays allow a skip. Controls unlock when the last deck renders.
 
 ## The six acts
 
-1. **Christmas Eve**. Maren begins in the wheelhouse. Ellis begins beside the diesel. Both can walk through the ship before midnight. In the mess, the plates are for the watch and the extra tins are for a post off the chart. An optional lock log places the order at 23:38. Both players must log the sample to fracture the shelf. They wake on opposite sides of containment.
-2. **Killing Christmas**. Ellis is on the floor in the gas. Space rings his vent number. Maren counts, selects the same vent, then cuts Christmas lights and music and switches off the heating. Life support still draws 20 kW. With 80 kW left, she can start the 70 kW fan. Four seconds later Ellis can stand and pull the line reset. Intercom and security cabinets come online.
-3. **Two skies**. Ellis opens the mast scope near the bell with R, drags the view and marks both the crescent Moon and white Sun with Space. Maren confirms on the bridge. Both review the same four passages. The middle door opens. They meet, listen to Survey 03 and climb to the bridge. Ellis cuts the engines. Maren scans and reports the bird. A brief flash reveals the rock. Holding or rapidly repeating the beam provokes a strike. Ellis takes the third lane.
-4. **The second voice**. Ellis races back down, past the engine, as containment closes. Maren sends a tank call and switches on the lamp wired to the actual tank. In each of two rounds Ellis compares the two signals and opens the valve under the lamp. One of the calls lies. The ship grounds at 12% Aether. The antenna and heat are gone.
-5. **Two shores**. Maren takes the bow gangway to a marsh facing Thoth. Ellis takes the stern gangway to the black cliffs of Leviathan’s Gate. Both follow amber shelters. Warmth and battery refill at the stove. Sprinting or a sustained beam can provoke a chase. Crouch behind cover, switch off the light or ask the other player to sound the horn. Space diverts the other shore’s hunter for 16 seconds, with a 38-second cooldown. A collapse costs battery capacity and returns the player to the last shelter with 24% heat. The two first shelters provide the signal halves. The two weather posts are optional.
-6. **Inside the Wall**. The red cable dips into a curving ice passage. With both signal halves, either player can copy the observatory chart and Jonas’s original tape into the shared diary. Both return to their own ridge masts and independently choose to seal or broadcast. In Solo, Ellis follows Maren’s decision. The last answering signal precedes the first full title reveal.
+1. **Christmas Eve**. Maren begins in the wheelhouse. Ellis begins beside the diesel. Both can walk through the ship before midnight. In the mess, the plates are for the watch and the extra tins are for a post off the chart. The log places the lock order at 23:38. Jonas records wet tracks at the switch. A heel print at his locker leads toward the sample station. Both players must log the sample to fracture the shelf. They wake on opposite sides of containment.
+2. **Killing Christmas**. Ellis is on the floor in the gas. Space rings his vent number. His deck has the leak identifier. The bridge has a live budget and hears the bell. Either player can request three levels of field notes. Maren counts, selects the same vent, then cuts Christmas lights and music and switches off the heating. Life support still draws 20 kW. With 80 kW left, she can start the 70 kW fan. Four seconds later Ellis can stand and pull the line reset. Intercom and security cabinets come online.
+3. **Two skies**. Ellis opens the mast scope near the bell with R, drags the view and marks both the crescent Moon and white Sun with Space. Maren confirms on the bridge. Both review the same four passages. The middle door opens. They meet, listen to Survey 03 and climb to the bridge. Ellis cuts the engines. After an 18-second recording and 1.2 seconds of radar cooldown, Maren scans for the bird. She tells Ellis by voice, text or a bearing report. Solo Ellis waits for the report. A brief flash reveals the rock to Ellis alone. Holding or rapidly repeating the beam provokes a strike. Ellis takes the third lane.
+4. **The second voice**. Ellis races back down, past the engine, as containment closes. Maren sends a tank call and switches on the lamp wired to the actual tank. In each of two rounds Ellis compares the two signals and opens the valve under the lamp. The first pair agrees. The open microphone stirs before Maren keys the second call. That call lies. A wrong valve opens the relief valve for five seconds and the crew repeats the round. The ship grounds at 12% Aether. The antenna and heat are gone.
+5. **Two shores**. Maren takes the bow gangway to a marsh facing Thoth. Ellis takes the stern gangway to the black cliffs of Leviathan’s Gate. Both follow amber shelters. Warmth and battery refill at the stove. Sprinting or a sustained beam can provoke a chase. Crouch behind cover, switch off the light or ask the other player to sound the horn. Space diverts the other shore’s hunter for 16 seconds, with a 38-second cooldown. A collapse costs battery capacity and returns the player to the last shelter with 24% heat. The gangways let both players test the warning safely. The two first shelters hold distinct brass keys. Each player reads the local log and takes their own key. The two weather posts are optional.
+6. **Inside the Wall**. The red cable dips into a curving ice passage. Halfway through, a voice tells the crew to turn back. The tracks continue. Both players reach their own side of the observatory. Each sends or describes a symbol and tunes their receiver to the other key. Maren lifts the seal and Ellis opens the intake. The eight-second reconstruction takes Earth from 100% to 21% Aether while Atlas rises from 12% to 91%. Only then does the ninth discovery enter both diaries. Both return to their own ridge masts and independently choose to seal or broadcast. In Solo, Ellis follows Maren’s decision. The last answering signal precedes the first full title reveal.
 
 ## Shared discoveries
 
@@ -23,7 +23,7 @@ Galley • Jonas’s locker • Optional
 
 Two plates for night watch. Two vacuum tins, waxed at the seam. The cook has marked the other pair for a trip off the ship.
 
-The delivery slip inside Jonas’s locker lists two Directorate observers at Post 04, nine miles beyond the Ice Wall. Their winter ration book has eleven annual stamps. Someone knows exactly where to find them.
+Wet boot prints lead from Jonas’s locker to the sample station. One heel is missing a corner. The delivery slip inside Jonas’s locker lists two Directorate observers at Post 04, nine miles beyond the Ice Wall. Their winter ration book has eleven annual stamps. Someone knows exactly where to find them.
 
 ### 2 • Four cuts in the Treaty chart
 
@@ -245,7 +245,7 @@ Why?
 
 **Ellis**  ·  `reaction`
 
-The one on the left wasn’t there a second ago.
+That one wasn’t there a second ago.
 
 ### Rupture and false call
 
@@ -322,6 +322,19 @@ Men and Nevice. Those flowers are following us. Zurzura reports Blemmyae. No hea
 We let the fleet think we were guarding a border. Every time we open it, Earth loses Aether. When it thins, their voices get through. Then their bodies. I sealed the far door myself. There were wet tracks on our side.
 
 ## The four endings
+
+One choice waits up to 60 seconds. The partner sees that a vote exists. The second vote reveals both choices and starts an eight-second review. Undo leaves the partner’s choice pending for a new 60 seconds. In solo, undo clears both. Timeout clears a lone vote without deciding. Reconnection pauses the clock until both decks are back. After lock the choice is final.
+
+The reconstruction shows an earlier opening of the gate. In the present, the ship has already grounded at 12%. The live readout after the Survey 03 reply shows the cost of this decision.
+
+| Decision | Response on the receiver | Earth after the reply |
+| --- | --- | --- |
+| Seal | Breach control confirms the pumps have stopped. | 12% |
+| Split | The trawler Kala turns south on a faint position. | 8% |
+| Broadcast without all files | Three ships request a guide. | 4% |
+| Broadcast all files | Fleet command authenticates the warning and holds the line. | 10% |
+
+Maren finds a wet thumbprint over Jonas’s photograph. Ellis asks her to keep talking so he can tell which voice is hers. Ellis hears Maren through the cut wire. She asks who came home for the other two dinners.
 
 ### Suppression • both seal
 

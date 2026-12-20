@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   initial,
+  frequency,
   pressure,
   distort,
   act,
@@ -17,6 +18,7 @@ test("Bounded Bedrock response, safety fallback and alternating typed interferen
   const g = initial("MRT8KX");
   g.leg = 1;
   g.trunk = 2;
+  g.balance = 1;
   const call = pressure(g).call + 1;
   g.callText = "Drain tank " + call + ".";
   const op = { op: "radio" } as const;
@@ -104,7 +106,9 @@ for (const step of [200, 300, 850])
           send("light");
         } else if (!g.hatch.A) send("hatch");
         else if (!g.records[4]) send("inspect", 4);
-        else if (!g.records[8]) send("inspect", 8);
+        else if (!g.half.A) send("takeHalf");
+        else if (!g.tuned.A) send("tune", frequency(g, "B"));
+        else if (!g.records[8]) send("engage");
         else send("verdict", 1);
       }
       assert.ok(

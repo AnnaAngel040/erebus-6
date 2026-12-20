@@ -111,7 +111,8 @@ test("Guarded observatory and all four reply recordings", () => {
   assert.ok(!g.records[8]);
   g.records[5] = 1;
   act(g, "A", { op: "inspect", value: 8 }, 5000);
-  assert.ok(g.records[8]);
+  assert.ok(!g.records[8]);
+  g.records[8] = 7000;
   g.suit.A.vote = g.suit.B.vote = 1;
   assert.equal(reply(g), "fleetReply");
   g.records.fill(1);

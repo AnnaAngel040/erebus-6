@@ -1,3 +1,7 @@
+import { keyLabel } from "./Access";
+import { names, channels, frequency } from "../../packages/game";
+import { seconds } from "../../packages/interactions";
+import { send } from "./net";
 import { type Deck, type Game } from "../../packages/game";
 import { useMemo } from "react";
 import { gaiaChart } from "./gaia";
@@ -8,7 +12,7 @@ export const files = [
     "Galley • Jonas’s locker",
     "Four Christmas dinners",
     "Two plates for night watch. Two vacuum tins, waxed at the seam. The cook has marked the other pair for a trip off the ship.",
-    "The delivery slip inside Jonas’s locker lists two Directorate observers at Post 04, nine miles beyond the Ice Wall. Their winter ration book has eleven annual stamps. Someone knows exactly where to find them.",
+    "Wet boot prints lead from Jonas’s locker to the sample station. One heel is missing a corner. The delivery slip inside Jonas’s locker lists two Directorate observers at Post 04, nine miles beyond the Ice Wall. Their winter ration book has eleven annual stamps. Someone knows exactly where to find them.",
   ],
   [
     "Chart & radio archive",
@@ -92,7 +96,11 @@ function notes(g: Game, d: Deck) {
       : []),
     ...(g.outside[d]
       ? [
-          "Take cover and crouch with C. Walking keeps you quiet. Space sounds a horn on the other route. Amber stoves restore heat and charge. Find the red cable opposite the weather post.",
+          "Take cover and crouch with " +
+            keyLabel("KeyC") +
+            ". Walking keeps you quiet. " +
+            keyLabel("Space") +
+            " sounds a horn on the other route. Amber stoves restore heat and charge. Find the red cable opposite the weather post.",
         ]
       : []),
   ];
@@ -134,7 +142,7 @@ export function Journal({
         <small>{g.records.filter(Boolean).length} / 9　COPIES SAVED</small>
       </nav>
       <article>
-        <button onClick={() => open(-2)}>Close　[J]</button>
+        <button onClick={() => open(-2)}>Close [{keyLabel("KeyJ")}]</button>
         <small>
           24　DEC　　 /　　 {f ? f[0] : d === "A" ? "MAREN" : "ELLIS"}
         </small>
@@ -149,6 +157,17 @@ export function Journal({
         {(f ? f.slice(2) : log.slice().reverse()).map((p, i) => (
           <p key={i}>{p}</p>
         ))}
+        {page === (d === "A" ? 4 : 5) && (
+          <div className="collect">
+            {g.half[d] ? (
+              <strong>✓ Relay key · {channels[frequency(g, d)]}</strong>
+            ) : (
+              <button onClick={() => send("takeHalf")}>
+                Take the brass relay key
+              </button>
+            )}
+          </div>
+        )}
         {f && <small>Carbon copy filed for both crew</small>}
       </article>
     </section>
@@ -159,16 +178,18 @@ export function FieldHUD({
   d,
   t,
   transmit,
+  reduced,
   close,
 }: {
   g: Game;
   d: Deck;
   t: number;
   transmit: boolean;
+  reduced: boolean;
   close: () => void;
 }) {
   const f = g.suit[d],
-    { warm } = area(g, d),
+    { warm, r, q } = area(g, d),
     other = g.suit[d === "A" ? "B" : "A"];
   if (t - f.rescue < 3600)
     return (
@@ -184,60 +205,132 @@ export function FieldHUD({
     <>
       <div
         className="exposure"
-        style={{ opacity: Math.max(0, 1 - f.heat / 65) }}
+        style={{
+          opacity: Math.max(0, 1 - f.heat / 65) * (reduced ? 0.1 : 0.34),
+        }}
       />
       <div className="thermo">
-        {warm ? "WARMING" : "SUIT HEAT"}　{Math.ceil(f.heat)}%
+        {warm
+          ? "WARMING"
+          : f.heat < 25
+            ? "CRITICAL • FIND AN AMBER STOVE"
+            : f.heat < 45
+              ? "LOW HEAT • SEEK SHELTER"
+              : "SUIT HEAT"}
+        　{Math.ceil(f.heat)}%
         <span style={{ width: f.heat + "%" }} />
         LAMP {Math.ceil(f.battery)}% {f.damage > 0 ? "• DAMAGED" : ""}{" "}
-        {f.crouch ? "• LOW" : "· C crouch"}
+        {f.crouch ? "• LOW" : "· " + keyLabel("KeyC") + " crouch"}
         <br />
         {f.distract + 16000 > t
           ? "HORN • Drawing it away"
           : f.attention > 0.08
             ? "BREAK SIGHT • Crouch behind cover"
             : f.torch
-              ? "F • Light on"
-              : "F • Light off"}
+              ? keyLabel("KeyF") + " • Light on"
+              : keyLabel("KeyF") + " • Light off"}
         <br />
         {other.attention > 0.08 ? "Partner being tracked" : "Partner clear"}
         <br />
         {other.distract + 38000 > t
           ? "Horn recharging"
-          : "Space • Sound their horn"}
+          : keyLabel("Space") + " • Sound their horn"}
       </div>
+      {!transmit && r >= 12 && r < 16 && (
+        <div className="trail">
+          Gangway · safe behind the rail
+          <br />
+          {f.torch
+            ? "Its head turned. Kill the light and crouch behind cover."
+            : f.crouch
+              ? "Hidden. Walk quietly. Running draws it back."
+              : "Try the lamp here. On the ice, a steady beam or running draws a charge."}
+        </div>
+      )}
+      {!transmit && g.trailSeen[d] > 0 && t - g.trailSeen[d] < 9200 && (
+        <div className="trail">
+          JONAS / “Turn back.”
+          <br />
+          His boot prints keep going. The red cable disappears with them.
+        </div>
+      )}
+      {!transmit && (f.vote || other.vote || t - g.expired < 5000) ? (
+        <div className="pending">
+          {g.voteUntil
+            ? (f.vote
+                ? (f.vote === 1 ? "Broadcast" : "Suppress") +
+                  (other.vote
+                    ? other.vote === f.vote
+                      ? " agreed"
+                      : " · conflict, one bearing leaks"
+                    : " pending")
+                : "Partner has voted") +
+              " · " +
+              seconds(g.voteUntil, g.suspended || t)
+            : "Timed out · no signal sent"}{" "}
+          {!!f.vote && <button onClick={() => send("undo")}>Undo</button>}
+        </div>
+      ) : null}
       {transmit && (
         <section className="transmit">
           <small>SURVEY 03　 /　 SHORTWAVE</small>
-          <h2>Open the carrier?</h2>
+          <h2>Send the coordinates?</h2>
           <p>
             A full broadcast sends Gaia and the passage coordinates to the
-            global fleet. Suppress both signals to seal Breach 04. One live
-            aerial can still leak a bearing.
+            global fleet. Suppress both signals to seal Breach 04.
           </p>
           {found(g, d) && g.records[8] ? (
             <>
-              <button
-                onClick={() => {
-                  adjust("verdict", 1);
-                  close();
-                }}
-              >
-                Broadcast Gaia to the fleet
-              </button>
-              <button
-                onClick={() => {
-                  adjust("verdict", 2);
-                  close();
-                }}
-              >
-                Suppress signal and seal the Wall
-              </button>
+              <p>
+                One vote expires after 60 seconds. Two lock after 8 seconds.
+                Opposing votes leak one bearing. Undo before lock to reopen the
+                vote.
+              </p>
+              <p aria-live="polite">
+                {names[d]} ·{" "}
+                {f.vote === 1
+                  ? "Broadcast"
+                  : f.vote === 2
+                    ? "Suppress"
+                    : "Undecided"}
+                <br />
+                {names[d === "A" ? "B" : "A"]} ·{" "}
+                {other.vote
+                  ? f.vote
+                    ? other.vote === 1
+                      ? "Broadcast"
+                      : "Suppress"
+                    : "Voted"
+                  : "Waiting"}
+              </p>
+              {!!g.voteUntil ? (
+                <p>
+                  {f.vote && other.vote
+                    ? (f.vote !== other.vote
+                        ? "CONFLICT · one aerial live"
+                        : "Agreed") + " · locks in "
+                    : "Pending · expires in "}
+                  {seconds(g.voteUntil, g.suspended || t)}
+                </p>
+              ) : g.expired ? (
+                <p>Timed out. No signal sent.</p>
+              ) : null}
+              {f.vote ? (
+                <button onClick={() => send("undo")}>Undo vote</button>
+              ) : (
+                <>
+                  <button onClick={() => adjust("verdict", 1)}>
+                    Broadcast Gaia to the fleet
+                  </button>
+                  <button onClick={() => adjust("verdict", 2)}>
+                    Suppress signal and seal the Wall
+                  </button>
+                </>
+              )}
             </>
           ) : (
             <p>
-              Collect both shelter signals. Follow the red cable to the
-              observatory and copy Gaia.
+              Collect both shelter keys. Follow the cable and run Gaia together.
             </p>
           )}
           <button onClick={close}>Leave the radio</button>

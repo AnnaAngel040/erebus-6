@@ -1,3 +1,4 @@
+import { Access } from "./Access";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/barlow-condensed/latin-700.css";
@@ -81,6 +82,12 @@ function App() {
   const [ready, readySet] = useState(false);
   const b = d === "B",
     running = !!g?.start;
+  const [single, chooseSolo] = useState(false);
+  useEffect(() => {
+    if (!g || g.start || offline) return;
+    if (ready && !g.ready[d]) send("ready");
+    if (single && !g.solo && !g.online.B && d === "A") send("solo");
+  }, [ready, g?.code, g?.ready[d], single, offline]);
   const paired = g?.online.A && g.online.B;
   useEffect(() => {
     Promise.all([
@@ -121,6 +128,7 @@ function App() {
     if (running) M("");
   }, [running]);
   function exit() {
+    chooseSolo(false);
     leave();
     J(false);
     C("");
@@ -180,7 +188,14 @@ function App() {
                   >
                     Join multiplayer room <b>→</b>
                   </button>
-                  <button disabled={busy} onClick={() => { click(); connect("host"); }}>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      click();
+                      chooseSolo(true);
+                      connect("host");
+                    }}
+                  >
                     Single-player expedition <b>◎</b>
                   </button>
                   <small>Choose a mode to begin</small>
@@ -220,7 +235,7 @@ function App() {
                     {copy}
                   </button>
                 </div>
-                {!b && !g.online.B && (
+                {!b && !single && !g.online.B && (
                   <button onClick={() => send("solo")}>
                     Start single-player mode
                   </button>
@@ -228,7 +243,9 @@ function App() {
                 <div className="crew">
                   A　BRIDGE　{" "}
                   {d === "A"
-                    ? "YOU"
+                    ? g.ready.A
+                      ? "YOU • READY"
+                      : "YOU • PREPARING"
                     : g.online.A
                       ? g.ready.A
                         ? "READY"
@@ -237,7 +254,9 @@ function App() {
                   <br />
                   B　{g.solo ? "ELLIS • SOLO" : "ENGINEERING"}　{" "}
                   {b
-                    ? "YOU"
+                    ? g.ready.B
+                      ? "YOU • READY"
+                      : "YOU • PREPARING"
                     : g.online.B
                       ? g.ready.B
                         ? "READY"
@@ -250,7 +269,12 @@ function App() {
                   </button>
                 ) : (
                   <div className="standby">
-                    ✓ {g.solo ? "Single-player mode selected." : paired ? "Both crew connected." : "Waiting for another player to join."}
+                    ✓{" "}
+                    {g.solo
+                      ? "Single-player mode selected."
+                      : paired
+                        ? "Both crew connected."
+                        : "Waiting for another player to join."}
                   </div>
                 )}
                 <button className="bare" onClick={exit}>
@@ -314,15 +338,14 @@ function App() {
                   R(e.target.checked);
                 }}
               />
-              　Reduce motion and flashing
+              　Reduce motion, flashes and frost
             </label>
+            <Access />
             <p>
-              Tab shows or hides the checklist. Drag to look. WASD to move.
-              Click or E to use. F for light, C to crouch. Hold T to speak after
-              line repair. Voice passes through the room server without
-              recording. Enter opens text. On AWS, typed messages during the
-              final emergency and solo dialogue may go to Bedrock. Both decks
-              stay live.
+              Drag to look. Click to use. Enter opens text. Voice passes through
+              the room server without recording. Enter opens text. On AWS, typed
+              messages during the final emergency and solo dialogue may go to
+              Bedrock. Both decks stay live.
             </p>
             {g && <button onClick={exit}>Leave expedition</button>}
             <button className="primary" onClick={() => M("")}>

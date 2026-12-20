@@ -1,3 +1,4 @@
+import { codeFor, keyLabel } from "./Access";
 import { useEffect, useState } from "react";
 import { transmit } from "./net";
 import { broadcast } from "./audio";
@@ -33,7 +34,7 @@ export function Voice({ paused }: { paused: boolean }) {
     }
     async function start(e: KeyboardEvent) {
       if (
-        e.code !== "KeyT" ||
+        codeFor(e) !== "KeyT" ||
         e.target instanceof HTMLInputElement ||
         e.repeat ||
         pending ||
@@ -79,7 +80,7 @@ export function Voice({ paused }: { paused: boolean }) {
       }
     }
     function up(e: KeyboardEvent) {
-      if (e.code === "KeyT" && pressed) release();
+      if (codeFor(e) === "KeyT" && pressed) release();
     }
     window.addEventListener("intercom", receive);
     window.addEventListener("keydown", start);
@@ -97,7 +98,7 @@ export function Voice({ paused }: { paused: boolean }) {
   }, [paused]);
   return (
     <span className="voice">
-      {status || "Hold T to talk　·　Enter to type"}
+      {status || "Hold " + keyLabel("KeyT") + " to talk　·　Enter to type"}
     </span>
   );
 }

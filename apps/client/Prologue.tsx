@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { adjust } from "./net";
+import { adjust, send } from "./net";
 import { projector, speak, stopSpeech } from "./audio";
 import { type Deck, type Game } from "../../packages/game";
 import lines from "../../packages/lines.json";
@@ -14,8 +14,10 @@ export function Prologue({
   d: Deck;
   reduced: boolean;
 }) {
+  const [review, view] = useState(false);
+  const partner = d === "A" ? "B" : "A";
   const b = d === "B",
-    index = Math.min(4, g.slides[d]),
+    index = review ? 2 : Math.min(4, g.slides[d]),
     waiting = g.slides[d] === 5;
   const sequences: Cue[][] = [
     [
@@ -193,7 +195,22 @@ export function Prologue({
         </div>
       </div>
       <footer>
-        <span>0{index + 1}　 /　 05</span>
+        <span>
+          0{index + 1} / 05　·　{b ? "Maren" : "Ellis"}{" "}
+          {!g.online[partner]
+            ? "offline"
+            : g.slides[partner] === 5
+              ? "ready"
+              : g.slides[partner] + 1 + "/5"}
+        </span>
+        {waiting && (
+          <button onClick={() => view(!review)}>
+            {review ? "Back to card" : "Review my clue"}
+          </button>
+        )}
+        {!!g.replayCount && !waiting && (
+          <button onClick={() => send("skipIntro")}>Skip film</button>
+        )}
         <button disabled={waiting} onClick={() => adjust("slide", index + 1)}>
           {waiting
             ? "Waiting for " + (b ? "Maren" : "Ellis")

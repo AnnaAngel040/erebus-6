@@ -1,4 +1,11 @@
-import { area, found, investigate, suit, updateField } from "./field";
+import {
+  canInspect,
+  area,
+  found,
+  investigate,
+  suit,
+  updateField,
+} from "./field";
 import { near } from "./ship";
 import { worlds } from "./collision";
 import { sign, exitZ, camps } from "./terrain";
@@ -7,6 +14,15 @@ export type Deck = "A" | "B";
 export const other = (d: Deck): Deck => (d === "A" ? "B" : "A");
 export const request = z.object({
   op: z.enum([
+    "attempt",
+    "loaded",
+    "skipIntro",
+    "takeHalf",
+    "signal",
+    "tune",
+    "engage",
+    "undo",
+    "hint",
     "inspect",
     "lamp",
     "decoy",
@@ -49,6 +65,7 @@ export const request = z.object({
     "say",
     "voice",
   ]),
+  actionId: z.string().uuid().optional(),
   code: z
     .string()
     .regex(/^[A-Z2-9]{6}$/)
@@ -71,6 +88,14 @@ export const request = z.object({
 });
 export type Action = z.infer<typeof request>;
 export type Op = Action["op"];
+export const USE_RANGE = 3.15,
+  REVIEW_MS = 8000,
+  PENDING_MS = 60000,
+  MODEL_MS = 8000,
+  END_MS = 15200;
+export const names = { A: "Maren", B: "Ellis" };
+export const readyToMove = (g: Game) =>
+  g.loaded.A && g.loaded.B && g.online.A && g.online.B && !g.intro;
 export const INTRO = 17000;
 export const availablePower = (g: Game) =>
   100 - 20 - (g.festive ? 0 : 15) - (g.heating ? 0 : 45);
@@ -82,6 +107,20 @@ export function initial(code: string) {
   return {
     suit: { A: suit(), B: suit() },
     records: Array<number>(9).fill(0),
+    loaded: { A: true, B: true },
+    replayCount: 0,
+    suspended: 0,
+    watchAt: 0,
+    half: { A: 0, B: 0 },
+    signal: { A: 0, B: 0 },
+    tuned: { A: 0, B: 0 },
+    engaged: { A: 0, B: 0 },
+    simulation: 0,
+    voteUntil: 0,
+    expired: 0,
+    setback: 0,
+    trailSeen: { A: 0, B: 0 },
+    hints: { A: 0, B: 0 },
     split: 0,
     sampleDue: 0,
     solo: false,
@@ -160,9 +199,21 @@ export const failed = (g: Game, d: Deck) =>
 export const star = (g: Game, sun: boolean) =>
   sun ? g.axis + g.offset : g.axis + 180 - g.offset;
 export function advance(g: Game, t: number) {
-  if (!g.start || g.intro) return;
+  if (!g.start || g.intro || !g.loaded.A || !g.loaded.B || g.suspended || g.end)
+    return;
+  if (g.voteUntil && t >= g.voteUntil && g.online.A && g.online.B) {
+    if (g.suit.A.vote && g.suit.B.vote) g.end = t;
+    else {
+      g.suit.A.vote = g.suit.B.vote = 0;
+      g.expired = t;
+    }
+    g.voteUntil = 0;
+  }
+  if (g.end) return;
+  if (g.simulation && t >= g.simulation + MODEL_MS && !g.records[8])
+    g.records[8] = t;
   if (!g.sampleDue && g.checked.A && g.checked.B)
-    g.sampleDue = Math.max(g.start + INTRO - 9800, t);
+    g.sampleDue = Math.max((g.watchAt || g.start) + INTRO - 9800, t);
   if (!g.wake && g.sampleDue && t >= g.sampleDue + 9800) {
     g.wake = t;
     g.pose = { A: [-1.5, 1, 0], B: [-2, 24.1, 0] };
@@ -183,7 +234,11 @@ export function advance(g: Game, t: number) {
     if (g.hatch[d] && !g.outside[d] && g.pose[d][0] * sign(d) > 11.8)
       g.outside[d] = t;
   if (!g.split && g.outside.A && g.outside.B) g.split = t;
-  for (const d of ["A", "B"] as const) updateField(g, d, t);
+  for (const d of ["A", "B"] as const) {
+    updateField(g, d, t);
+    if (g.outside[d] && !g.trailSeen[d] && area(g, d).q < -29)
+      g.trailSeen[d] = t;
+  }
   if (g.light && t - g.light >= pressureLimit && g.online.A && g.online.B)
     resetPressure(g, t, "Pressure too high • safety valve opened");
   if (g.fan && !g.clear && t - g.fan >= 4000) g.awake = g.clear = t;
@@ -208,18 +263,30 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
   ) {
     g.start = t;
     g.slides = { A: 0, B: g.solo ? 5 : 0 };
+    g.loaded = { A: false, B: g.solo };
+    g.card.B = g.solo;
     g.intro = true;
   }
   if (!g.start) return;
+  if (op === "loaded" && !g.intro) {
+    g.loaded[d] = true;
+    if (readyToMove(g)) {
+      g.watchAt ||= t;
+      resumeClocks(g, t);
+    }
+    return;
+  }
   if (g.intro) {
+    if (op === "skipIntro" && g.replayCount > 0) g.slides[d] = 5;
     if (op === "slide" && v === g.slides[d] + 1 && v <= 5) g.slides[d] = v;
+    if (g.slides[d] === 5) g.card[d] = true;
     if (g.slides.A === 5 && g.slides.B === 5) {
       g.intro = false;
       g.start = t;
     }
     return;
   }
-  if (op === "replay" && g.end && t >= g.end + 5000) {
+  if (op === "replay" && g.end && t >= g.end + END_MS) {
     g.replay[d] = true;
     if (g.replay.A && (g.solo || g.replay.B))
       Object.assign(g, initial(g.code), {
@@ -229,13 +296,40 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
         solo: g.solo,
         start: t,
         intro: true,
+        replayCount: g.replayCount + 1,
+        loaded: { A: false, B: g.solo },
+        card: { A: false, B: g.solo },
         slides: { A: 0, B: g.solo ? 5 : 0 },
       });
     return;
   }
+  if (!g.loaded.A || !g.loaded.B || g.suspended) return;
   const f = g.suit[d];
   if (g.end || (f.rescue && t - f.rescue < 3600)) return;
-  if (op === "inspect" && v !== undefined && v < 9) investigate(g, d, v, t);
+  if (op === "inspect" && v !== undefined && v < 8) investigate(g, d, v, t);
+  if (op === "hint" && g.wake && !g.comms)
+    g.hints[d] = Math.min(3, g.hints[d] + 1);
+  if (op === "takeHalf" && found(g, d) && canInspect(g, d, d === "A" ? 4 : 5))
+    g.half[d] ||= t;
+  if (op === "signal" && g.half[d]) g.signal[d] ||= t;
+  if (op === "tune" && canInspect(g, d, 8) && v === frequency(g, other(d)))
+    g.tuned[d] ||= t;
+  if (
+    op === "engage" &&
+    canInspect(g, d, 8) &&
+    g.tuned.A &&
+    g.tuned.B &&
+    g.online.A &&
+    g.online.B
+  ) {
+    g.engaged[d] ||= t;
+    if (g.engaged.A && g.engaged.B) g.simulation ||= t;
+  }
+  if (op === "undo" && f.vote && t < g.voteUntil) {
+    f.vote = 0;
+    if (g.solo) g.suit.B.vote = 0;
+    g.voteUntil = g.suit[other(d)].vote ? t + PENDING_MS : 0;
+  }
   if (op === "lamp" && f.battery > 0) f.torch = !f.torch;
   if (op === "decoy" && g.split && t - g.suit[other(d)].distract >= 38000)
     g.suit[other(d)].distract = t;
@@ -245,14 +339,15 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     g.outside[d] &&
     found(g, d) &&
     g.records[8] &&
-    area(g, d).camp === 2 &&
-    near(g, d, camps(d)[2][0] * sign(d), exitZ(d) + camps(d)[2][1], 2.55)
+    !f.vote &&
+    g.online.A &&
+    g.online.B &&
+    near(g, d, camps(d)[2][0] * sign(d), exitZ(d) + camps(d)[2][1], USE_RANGE)
   ) {
     f.vote = v;
-    if (g.solo && d === "A" && g.suit.B.vote) g.suit.B.vote = v;
-    if (g.suit.A.vote && g.suit.B.vote) g.end = t;
+    g.voteUntil = t + (g.suit.A.vote && g.suit.B.vote ? REVIEW_MS : PENDING_MS);
   }
-  if (op === "log" && near(g, d, 1.14, 11.97, 2.75)) g.logged = true;
+  if (op === "log" && near(g, d, 1.14, 11.97, USE_RANGE)) g.logged = true;
   if (op === "card") g.card[d] = true;
   if (
     op === "pose" &&
@@ -265,14 +360,14 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     if (a.value === 1 && g.outside[d]) f.noise = t + 1200;
   }
   if (!g.wake) {
-    if (op === "check" && atPanel(g, d)) g.checked[d] = true;
+    if (op === "check" && g.card[d] && atPanel(g, d)) g.checked[d] = true;
     return;
   }
   if (t - g.wake < 3200) return;
   if (
     op === "hatch" &&
     g.balance === 2 &&
-    near(g, d, sign(d) * 1.5, exitZ(d)) &&
+    near(g, d, sign(d) * 1.5, exitZ(d), USE_RANGE) &&
     !g.hatch[d]
   )
     g.hatch[d] = t;
@@ -286,10 +381,11 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
   if (
     g.shared &&
     g.leg === 1 &&
+    t >= g.setback &&
     g.sealed &&
     (b
-      ? near(g, d, -2.2, 25.55, 2.55) && g.pose.B[1] > 25.9
-      : near(g, d, 1.52, -0.64)) &&
+      ? near(g, d, -2.2, 25.55, USE_RANGE) && g.pose.B[1] > 25.9
+      : near(g, d, 1.52, -0.64, USE_RANGE)) &&
     g.balance < 2 &&
     t - Math.max(g.balanceAt, g.legAt) >= 2000 &&
     g.online.A &&
@@ -308,13 +404,16 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
         g.balance++;
         g.balanceAt = t;
         resetPressure(g, t, "");
-      } else resetPressure(g, t, "Wrong tank • safety valve opened");
+      } else {
+        g.setback = t + 5000;
+        resetPressure(g, t, "Wrong tank • relief valve open. Repeat the call");
+      }
     }
   }
   if (
     g.met &&
     !g.leg &&
-    near(g, d, b ? 3.21 : -3.1, -0.64) &&
+    near(g, d, b ? 3.21 : -3.1, -0.64, USE_RANGE) &&
     t - g.met >= 18000
   ) {
     if (!b && op === "report" && !g.report && g.scan) g.report = t;
@@ -335,7 +434,7 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
       op === "steer" &&
       v !== undefined &&
       v < 3 &&
-      g.report &&
+      g.scan &&
       g.beam &&
       g.online.A
     ) {
@@ -357,7 +456,7 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     a.message &&
     t - (g.chat.filter((x) => x.deck === d).at(-1)?.time ?? 0) > 450
   ) {
-    const mimic = !b && g.leg === 1 && g.balance < 2;
+    const mimic = !b && g.leg === 1 && g.balance === 1;
     g.chat = [
       ...g.chat.slice(-4),
       {
@@ -385,12 +484,12 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
     g.reveal = t + 2200;
   }
   if (!g.reveal || t < g.reveal || g.fix) return;
-  if (!near(g, d, b ? -3.62 : 0, b ? 22.52 : -0.64)) return;
+  if (!near(g, d, b ? -3.62 : 0, b ? 22.52 : -0.64, USE_RANGE)) return;
   if (b && op === "azimuth" && v !== undefined) g.azimuth = v;
   if (b && op === "mark") {
     if (v !== undefined) g.azimuth = v;
-    if (Math.abs(diff(g.azimuth, star(g, false))) <= 2) g.moon = t;
-    else if (Math.abs(diff(g.azimuth, star(g, true))) <= 2) g.sun = t;
+    if (Math.abs(diff(g.azimuth, star(g, false))) <= 2) g.moon ||= t;
+    else if (Math.abs(diff(g.azimuth, star(g, true))) <= 2) g.sun ||= t;
     else g.scopeMiss = g.miss = t;
   }
   if (!b && op === "confirm" && g.moon && g.sun) {
@@ -399,6 +498,35 @@ export function act(g: Game, d: Deck, a: Action, t: number) {
   }
 }
 
+export function resumeClocks(g: Game, t: number) {
+  if (!g.suspended || !readyToMove(g)) return;
+  const gap = t - g.suspended;
+  const live = (start: number, duration: number) =>
+    start && start + duration > g.suspended;
+  if (!g.wake && g.sampleDue) g.sampleDue += gap;
+  if (live(g.wake, 3200)) g.wake += gap;
+  if (g.fan && !g.clear) g.fan += gap;
+  if (g.reveal > g.suspended) g.reveal += gap;
+  if (g.chart > g.suspended) g.chart += gap;
+  if (live(g.met, 18000)) g.met += gap;
+  if (live(g.drift, 1200)) g.drift += gap;
+  if (g.setback > g.suspended) g.setback += gap;
+  for (const d of ["A", "B"] as const) {
+    const f = g.suit[d];
+    if (f.charge > g.suspended) f.charge += gap;
+    if (f.trail > g.suspended) f.trail += gap;
+    if (live(f.distract, 38000)) f.distract += gap;
+  }
+  if (g.voteUntil) g.voteUntil += gap;
+  if (g.light) g.light += gap;
+  if (g.simulation && !g.records[8]) g.simulation += gap;
+  for (const d of ["A", "B"] as const) if (g.outside[d]) g.suit[d].last = t;
+  g.suspended = 0;
+}
+export function frequency(g: Game, d: Deck) {
+  return (g.axis + (d === "B" ? 1 + (g.offset % 3) : 0)) % 4;
+}
+export const channels = ["GULL", "BELL", "WAVE", "STAR"];
 export function route(g: Game) {
   const safe = (g.axis + g.leg * (1 + (g.offset % 2))) % 3;
   const bird = (safe + 1 + ((g.trunk + g.leg) % 2)) % 3;
@@ -408,7 +536,7 @@ export function route(g: Game) {
 export const pressureLimit = 90000;
 export function pressure(g: Game) {
   const tank = (g.axis + g.balance * (1 + (g.trunk % 2))) % 3;
-  const changed = (g.balance + g.trunk) % 2 === 0;
+  const changed = g.balance === 1;
   return {
     tank,
     changed,
@@ -423,8 +551,8 @@ function resetPressure(g: Game, t: number, reason: string) {
 
 export function atPanel(g: Game, d: Deck) {
   return d === "B"
-    ? near(g, d, -2, 22.57) && g.pose.B[1] > 22.9
-    : near(g, d, -1.5, -0.64);
+    ? near(g, d, -2, 22.57, USE_RANGE) && g.pose.B[1] > 22.9
+    : near(g, d, -1.5, -0.64, USE_RANGE);
 }
 export function distort(g: Game, text: string) {
   if ((g.calls + g.offset) % 2) return text;

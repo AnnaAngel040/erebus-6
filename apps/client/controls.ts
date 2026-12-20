@@ -1,72 +1,95 @@
-import { other, pressure, type Game, type Deck } from "../../packages/game";
-export function control(g: Game, d: Deck, t: number, id: string) {
-  if (!id) return "";
+import {
+  type Op,
+  type Game,
+  type Deck,
+  pressure,
+  USE_RANGE,
+} from "../../packages/game";
+import { blocked, seconds } from "../../packages/interactions";
+import { keyLabel } from "./Access";
+import { files } from "./Journal";
+export function target(g: Game, d: Deck, t: number, id: string, dist: number) {
   const b = d === "B",
-    n = Number(id.at(-1));
-  if (id === "card") return "[Click] Christmas card • read the message";
-  if (id === "log") return "[Click] Read the midnight watch log";
-  if (id.startsWith("hatch"))
-    return g.hatch[d]
-      ? "Hatch open • walk down the ramp"
-      : g.balance === 2
-        ? "[Click] Open the weather deck hatch"
-        : "Exit sealed • sub-zero transit";
-  if (id === "check")
-    return g.checked[d]
-      ? "Sample logged"
-      : "[Click] Run the midnight sample check";
-  if (g.comms && id === "note") return "[E] Read Jonas’s sky notes";
-  if (!g.wake) return "Night watch • systems normal";
-  if (id === "knock") return "[Space] Ring the emergency bell";
-  if (id === "duct") return "[Click] Select vent • match the bell count";
-  if (id === "transfer")
-    return g.fan ? "Fan running" : "[Click] Start exhaust fan • needs 70 kW";
-  if (id === "festive")
-    return g.festive
-      ? "Christmas lights off"
-      : "[Click] Cut Christmas lights and music • free 15 kW";
-  if (id === "heating")
-    return g.heating ? "Heating off" : "[Click] Cut cabin heating • free 45 kW";
-  if (id === "resetLine")
-    return g.comms
-      ? "Intercom restored"
-      : g.clear
-        ? "[Click] Pull lever to restore the intercom"
-        : "Reset locked until air clears";
-  if (id === "confirm")
-    return g.fix
-      ? "Sights confirmed"
-      : g.moon && g.sun
-        ? "[Click] Confirm both sights • reveal the chart"
-        : "Waiting for mast readings";
-  if (id === "scope") return "[Click / R] Raise the mast scope";
-  if (["radio", "light"].includes(id) || id.startsWith("tank")) {
-    if (!g.sealed) return "Ballast control • no local alarm";
-    if (g.balance === 2) return "Tanks stable • both exits unlocked";
-    if (id === "radio")
-      return "[Click] Call Ellis • tank " + (pressure(g).tank + 1);
-    if (id === "light") return "[Click] Flash the independent tank lamp";
-    if (id.startsWith("tank"))
-      return g.light
-        ? "[Click] Open valve " + (n + 1) + " • drain the lit tank"
-        : "Valve " + (n + 1) + " • wait for the wired light";
-  }
-  if (!g.met || g.leg === 1) return "Crossing controls offline";
-  if (g.met && !g.leg && t - g.met < 18000) return "Survey 03 • tape playing";
-  if (id.startsWith("lane"))
-    return (
-      "[Click] Steer " +
-      ["left", "center", "right"][n] +
-      " • avoid both hazards"
-    );
-  return (
+    n = Number(id.at(-1)),
+    file = id.startsWith("file");
+  const titles: Partial<Record<Op, string>> = {
+    card: "Read Jonas’s card",
+    log: "Read the midnight log",
+    check: "Log midnight sample",
+    hatch: "Open weather hatch",
+    knock: b ? "Ring emergency bell" : "Ask for another ring",
+    duct: "Select next vent",
+    heating: "Disconnect heating · 45 kW",
+    festive: "Cut lights and music · 15 kW",
+    transfer: "Start exhaust · 70 kW",
+    resetLine: "Reconnect intercom",
+    confirm: "Confirm mast sightings",
+    drift: "Cut engines",
+    beam: "Flash spotlight once",
+    scan: "Scan for movement",
+    report: "Report bird bearing",
+    steer: "Steer " + ["left", "center", "right"][n],
+    radio: "Call Ellis" + (g.sealed ? " · tank " + (pressure(g).tank + 1) : ""),
+    light: "Pulse the wired lamp",
+    pump: "Open valve " + (n + 1),
+    inspect: n === 8 ? "Operate Gaia model" : "Read " + files[n]?.[1],
+  };
+  const op = (
+    file
+      ? "inspect"
+      : id.startsWith("tank")
+        ? "pump"
+        : id.startsWith("lane")
+          ? "steer"
+          : id.startsWith("hatch")
+            ? "hatch"
+            : id === "duct" && b
+              ? "knock"
+              : id
+  ) as Op;
+  const label =
+    titles[op] ||
     (
       {
-        scan: "[Click] Scan for the Sentinel after engines cool",
-        report: "[Click] Send the creature’s position",
-        drift: "[Click] Cut engines • clear radar interference",
-        beam: "[Click] Flash once to reveal the rock",
+        scope: "Raise mast scope",
+        mast: "Open ridge radio",
+        note: "Read survey note",
       } as Record<string, string>
-    )[id] || ""
-  );
+    )[id] ||
+    "Examine";
+  let reason = "";
+  if (dist > USE_RANGE) reason = "Move closer";
+  else if (op === "hatch" && id !== "hatch" + d)
+    reason = "Use your own deck’s hatch";
+  else if (id === "scope")
+    reason = !b
+      ? "Ellis operates the scope"
+      : g.fix
+        ? "Sightings complete"
+        : !g.comms
+          ? "Restore intercom first"
+          : g.reveal > t
+            ? "Mast starting · " + seconds(g.reveal, t)
+            : "";
+  else if (id === "mast") reason = !g.outside[d] ? "Leave the ship first" : "";
+  else if (id === "note") reason = g.comms ? "" : "Restore intercom first";
+  else if (!titles[op]) reason = "Control offline";
+  else reason = blocked(g, d, { op, value: n }, t);
+  return {
+    op,
+    n,
+    reason,
+    tip: id
+      ? "[" +
+        keyLabel("KeyE") +
+        " / Click] " +
+        label +
+        " · " +
+        dist.toFixed(1) +
+        " m / " +
+        USE_RANGE +
+        " m" +
+        (reason ? " · " + reason : "")
+      : "",
+  };
 }

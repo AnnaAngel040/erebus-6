@@ -18,7 +18,12 @@ try {
     });
     const g = initial("ABC398"),
       t = Date.now();
-    Object.assign(g, { start: t - 150000, online: { A: true, B: true } });
+    Object.assign(g, {
+      start: t - 150000,
+      card: { A: true, B: true },
+      loaded: { A: true, B: true },
+      online: { A: true, B: true },
+    });
     let send;
     await page.routeWebSocket("**/wire", (ws) => {
       send = () =>
@@ -30,8 +35,11 @@ try {
       r.fulfill({ path: "dist" + (path === "/" ? "/index.html" : path) });
     });
     await page.goto("http://127.0.0.1:4193");
-    await page.getByText("Host expedition").click();
-    await page.waitForTimeout(3500);
+    await page.getByText("Multiplayer expedition").click();
+    await page.locator("main.play").waitFor();
+    await page
+      .locator(".loading")
+      .waitFor({ state: "detached", timeout: 60000 });
     const shot = async (name, pose, wait = 1070) => {
       if (pose) g.pose[d] = pose;
       g.start += 1;
@@ -116,7 +124,7 @@ try {
     });
     await page.keyboard.press("j");
     g.suit.A.vote = g.suit.B.vote = 1;
-    g.end = Date.now() - 5500;
+    g.end = Date.now() - 16500;
     await shot("final", null);
     await page.close();
   }

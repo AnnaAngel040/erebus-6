@@ -1,5 +1,7 @@
 import {
   act,
+  frequency,
+  readyToMove,
   route,
   star,
   pressure,
@@ -10,7 +12,7 @@ import { worlds } from "../../packages/collision";
 import { guide } from "../../packages/ship";
 
 export function bot(g: Game, t: number) {
-  if (g.intro) return;
+  if (!readyToMove(g) || g.end) return;
   if (g.split && g.suit.A.attention > 0.35) act(g, "B", { op: "decoy" }, t);
   if (t - g.botAt < 190 || !g.online.A) return;
   const dt = Math.min(0.9, (t - g.botAt) / 1000);
@@ -28,6 +30,7 @@ export function bot(g: Game, t: number) {
   if (g.reply > g.knock) doIt("knock");
   if (!g.clear) return;
   if (g.met && t - g.met < 3200) return;
+  if (g.half.B && !g.signal.B) doIt("signal");
   const a = guide(g, "B");
   const [x, z] = g.pose.B;
   if (a.step > 0.05) {
@@ -53,8 +56,11 @@ export function bot(g: Game, t: number) {
   } else if (g.balance === 2) {
     if (!g.hatch.B) doIt("hatch");
     else if (!g.records[5]) doIt("inspect", 5);
+    else if (!g.half.B) doIt("takeHalf");
     else if (!g.records[7]) doIt("inspect", 7);
-    else if (g.records[8] && g.suit.A.vote) doIt("verdict", g.suit.A.vote);
+    else if (!g.tuned.B) doIt("tune", frequency(g, "A"));
+    else if (!g.records[8]) doIt("engage");
+    else if (g.suit.A.vote && !g.suit.B.vote) doIt("verdict", g.suit.A.vote);
   } else if (g.light && t - g.light > 2000) {
     if (t - g.light > 3700) doIt("pump", pressure(g).tank);
   }

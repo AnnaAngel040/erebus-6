@@ -1,3 +1,4 @@
+import { checkpoints } from "./checkpoints";
 import { createServer } from "node:http";
 import { readFileSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
@@ -46,7 +47,9 @@ const server = createServer((req, res) => {
   });
   res.end(data);
 });
-const rooms = new Map<string, Room>(),
+const { rooms, save, expire } = checkpoints(
+    process.env.EREBUS_STATE || "build/sessions-" + (process.env.PORT || 4173),
+  ),
   clients = new Map<string, WebSocket>();
 const wss = new WebSocketServer({
   server,
@@ -94,13 +97,43 @@ wss.on("connection", (ws) => {
         return;
       }
       const rev = r.game.rev;
+      const stateKey = () =>
+        [
+          r!.game.wake,
+          r!.game.shared,
+          r!.game.met,
+          r!.game.split,
+          r!.game.records[8],
+          r!.game.end,
+          r!.game.expired,
+          r!.game.suit.A.rescue,
+          r!.game.suit.B.rescue,
+        ].join("/");
+      const prior = stateKey();
       const deck = apply(r, id, a, t);
       rooms.set(r.game.code, r);
+      if (r.game.rev !== rev)
+        save(
+          r,
+          prior !== stateKey() ||
+            !["tick", "pose", "azimuth", "attempt"].includes(a.op),
+          t,
+        );
+      const ack = a.actionId
+        ? r.receipts[deck].find((x) => x.id === a.actionId)
+        : undefined;
       for (const d of ["A", "B"] as const) {
         if (d === deck || r.game.rev !== rev)
           clients
             .get(r.peers[d])
-            ?.send(JSON.stringify({ game: r.game, deck: d, now: t }));
+            ?.send(
+              JSON.stringify({
+                game: r.game,
+                deck: d,
+                now: t,
+                ack: d === deck ? ack : undefined,
+              }),
+            );
       }
       if (a.op === "leave") r = undefined;
     } catch (e) {
@@ -141,8 +174,12 @@ wss.on("connection", (ws) => {
 });
 setInterval(() => {
   for (const [key, r] of rooms)
-    if (r.expires * 1000 < Date.now() && !r.game.online.A && !r.game.online.B)
-      rooms.delete(key);
+    if (
+      r.expires * 1000 < Date.now() &&
+      !r.game.online.A &&
+      (!r.game.online.B || r.game.solo)
+    )
+      expire(key);
 }, 60000);
 server.listen(Number(process.env.PORT || 4173), "127.0.0.1", () => {
   const address = server.address();

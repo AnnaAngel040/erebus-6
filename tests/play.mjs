@@ -50,7 +50,7 @@ try {
       }),
   );
   await snap(a, "lobby");
-  await a.getByText("Host expedition").click();
+  await a.getByText("Multiplayer expedition").click();
   const code = (await a.locator(".code").innerText({ timeout: 12000 })).slice(
     0,
     6,
@@ -59,8 +59,6 @@ try {
   await b.getByText("Connect to Deck B").click();
   await b.locator(".brief").waitFor();
   await snap(b, "briefing");
-  await a.getByText("I'm ready").click();
-  await b.getByText("I'm ready").click();
   await a.getByText("Begin expedition").click();
 
   const sleep = (n) => a.waitForTimeout(n);
@@ -132,16 +130,17 @@ try {
     await sleep(240);
   };
   for (let k = 0; k < 5; k++) {
-    await pair((p) => p.locator(".reel button").waitFor());
+    await pair((p) => p.locator(".reel footer button:last-child").waitFor());
     await sleep(640);
     if (k === 2) await pair((p, A) => snap(p, A ? "maren-reel" : "ellis-reel"));
-    await pair((p) => p.locator(".reel button").click());
+    await pair((p) => p.locator(".reel footer button:last-child").click());
     await wait(
       () => state.slides.A === k + 1 && state.slides.B === k + 1,
       "frames",
     );
   }
-  await sleep(5100);
+  await wait(() => state.loaded.A && state.loaded.B, "load", 90000);
+  await sleep(750);
   await snap(a, "bridge");
   await snap(b, "engine");
   await Promise.all([walk(a, 1, 1), walk(b, 1, 24.1)]);

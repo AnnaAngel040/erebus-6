@@ -1,3 +1,7 @@
+import { send } from "./net";
+import { names } from "../../packages/game";
+import { seconds } from "../../packages/interactions";
+import { keyLabel, codeFor } from "./Access";
 import { useEffect, useRef, useState } from "react";
 import {
   availablePower,
@@ -24,7 +28,7 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
       key: "watch",
       title: "24 DEC / ROSS SHELF",
       items: [
-        ["Find the card by the sample switch", g.card[d], "Card read"],
+        ["Read Jonas’s Christmas card", g.card[d], "Card read"],
         b
           ? ["Optional • Read the log at midship", g.logged, "Lock order found"]
           : [
@@ -35,7 +39,9 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
         ["Log the midnight sample when ready", g.checked[d], "Sample logged"],
       ],
       reading: g.checked[d]
-        ? "Waiting for midnight"
+        ? g.checked[p]
+          ? "Sample analysis · " + seconds(g.sampleDue + 9800, t)
+          : "Waiting for " + names[p] + "’s sample"
         : "No rush • Explore the ship",
     };
   if (!g.comms)
@@ -44,30 +50,34 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
       title: "GET ELLIS AIR",
       items: b
         ? [
-            [
-              "Ring vent " + g.trunk + " on the bell · Space",
-              g.knock,
-              "Signal sent",
-            ],
-            ["Wait for the gas to clear", g.clear, "Air clear"],
-            ["Pull the intercom reset lever", g.comms, "Intercom live"],
+            ["Signal the leaking vent to Maren", g.knock, "Signal sent"],
+            ["Wait for clean air", g.clear, "Air clear"],
+            ["Restore the intercom", g.comms, "Intercom live"],
           ]
         : [
             [
-              "Match vent to the bell count",
+              "Identify the leaking vent",
               g.knock && g.duct === g.trunk,
               "Vent matched",
             ],
-            ["Cut Christmas lights and music", g.festive, "15 kW free"],
-            ["Cut cabin heating", g.heating, "45 kW free"],
-            ["Start the exhaust fan", g.fan, "Fan started"],
+            [
+              "Free at least 70 kW for extraction",
+              availablePower(g) >= 70,
+              "Power available",
+            ],
+            ["Extract the gas", g.clear, "Air clear"],
           ],
       reading: g.clear
-        ? "Ellis • pull RESET under the gauge"
+        ? "Ellis • reset the intercom"
         : g.fan
-          ? "Clearing gas…"
+          ? "Clearing gas • " + seconds(g.fan + 4000, t)
           : b
-            ? "Cannot stand • Reach the call bell"
+            ? "Leak in vent " +
+              g.trunk +
+              " · " +
+              keyLabel("Space") +
+              " bell" +
+              (g.reply > g.knock ? " · Repeat requested" : "")
             : "Bell " +
               (g.knock
                 ? "● ".repeat(
@@ -79,7 +89,7 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
                 : "–") +
               " / " +
               availablePower(g) +
-              " kW free • need 70",
+              " kW free · fan 70 kW",
     };
   if (!g.shared)
     return {
@@ -88,13 +98,15 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
       items: [
         [
           b
-            ? "Raise mast scope by bell · R"
+            ? "Raise mast scope by bell · " + keyLabel("KeyR")
             : "Watch Ellis’s sights on the centre screen",
           g.moon || g.sun,
           "First sight",
         ],
         [
-          b ? "Centre Moon and Sun · Space" : "Wait for Moon and Sun marks",
+          b
+            ? "Centre Moon and Sun · " + keyLabel("Space")
+            : "Wait for Moon and Sun marks",
           g.sun && g.moon,
           "Both marked",
         ],
@@ -107,7 +119,13 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
         ],
         ["Review the hidden chart", g.board[d], "Accepted"],
       ],
-      reading: g.fix ? "Passage chart recovered" : "Security cabinets open",
+      reading: g.fix
+        ? "Passage chart recovered"
+        : g.sun && g.moon
+          ? "Ellis ready · Maren to confirm"
+          : (g.moon ? "Moon " + pad(star(g, false)) : "Moon —") +
+            " / " +
+            (g.sun ? "Sun " + pad(star(g, true)) : "Sun —"),
     };
   if (!g.met)
     return {
@@ -129,42 +147,49 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
     };
   if (!g.leg) {
     const r = route(g),
-      tape = t - g.met < 18000;
+      tape = g.met + 18000;
     return {
       key: "gate",
-      title: "03   /   SENTINEL’S GATE",
+      title: "03 / SENTINEL’S GATE",
       items: [
-        ["Listen to Survey 03 on the way to the bridge", !tape, "Log complete"],
+        ["Listen on the way to the bridge", t >= tape, "Tape complete"],
         [
-          b ? "Cut engines at the right helm" : "Wait for the engines to stop",
-          g.drift,
-          "Engines off",
-        ],
-        [
-          b ? "Flash once to see the rocks" : "Scan for the bird on left radar",
+          b
+            ? "Find the rocks from the right helm"
+            : "Track the bird on the left radar",
           b ? g.beam : g.scan,
           "Contact",
         ],
         [
-          b ? "Steer clear of bird and rock" : "Send the bird’s position",
-          b ? g.leg : g.report,
+          b
+            ? "Steer clear of both hazards"
+            : g.solo
+              ? "Send Ellis the bearing"
+              : "Help Ellis find a clear passage",
+          b ? g.leg : g.solo ? g.report : g.leg,
           "Reported",
         ],
       ],
-      reading: tape
-        ? "SURVEY 03   /   PLAYING"
-        : t - g.crash < 3000
-          ? "Impact • Restart crossing"
-          : b
-            ? "Rock " +
-              (g.beam ? directions[r.rock] : "–") +
-              " / Bird " +
-              (g.report ? directions[r.bird] : "–")
-            : g.scan
-              ? "Bird " + directions[r.bird]
-              : g.drift
-                ? "Radar cooling • Scan after a moment"
-                : "Listen for the engine cut",
+      reading:
+        t < tape
+          ? "Survey 03 tape · " + seconds(tape, t)
+          : t - g.crash < 3000
+            ? "Impact · restart crossing"
+            : !g.drift
+              ? "Engines masking radar"
+              : b
+                ? "Rock " +
+                  (g.beam ? directions[r.rock] : "–") +
+                  (g.report
+                    ? " · Maren reports bird " + directions[r.bird]
+                    : " · Awaiting bearing")
+                : g.scan
+                  ? "Bird " +
+                    directions[r.bird] +
+                    (g.report ? " · Report sent" : "")
+                  : t <= g.drift + 1200
+                    ? "Radar cooling · " + seconds(g.drift + 1200, t)
+                    : "Radar ready",
     };
   }
   if (!g.sealed)
@@ -182,7 +207,7 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
       reading: "Pressure leak • Azoth rising",
     };
   if (g.balance < 2) {
-    const { tank, call } = pressure(g);
+    const { tank } = pressure(g);
     return {
       key: "pressure" + g.balance,
       title: "04   /   PRESSURE   " + (g.balance + 1) + " OF 2",
@@ -198,20 +223,21 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
           "Lamp on",
         ],
         [
-          b ? "Open valve under the light" : "Wait for the lit tank to drain",
+          b ? "Drain the threatened tank" : "Wait for Ellis to drain the tank",
           false,
           "Safe",
         ],
       ],
       reading:
-        g.fault && !g.radio
-          ? g.fault
-          : b
-            ? "Call " +
-              (g.radio ? call + 1 : "–") +
-              " / Lamp " +
-              (g.light ? tank + 1 : "–")
-            : "High pressure • Tank " + (tank + 1),
+        t < g.setback
+          ? "Relief valve open · retry in " + seconds(g.setback, t)
+          : g.fault && !g.radio
+            ? g.fault
+            : b
+              ? g.balance
+                ? "Listen carefully. Check the wiring."
+                : "Check call and lamp together"
+              : "High pressure · tank " + (tank + 1),
     };
   }
   if (!g.outside[d])
@@ -233,24 +259,20 @@ export function sheet(g: Game, d: Deck, t: number): Sheet {
     key: "shore",
     title: b ? "LEVIATHAN’S GATE" : "THOTH   /   SENTINEL MARSH",
     items: [
-      ["Read the first amber shelter log", g.records[b ? 5 : 4], "Half signal"],
+      ["Retrieve a relay key at the first shelter", g.half[d], "Relay key"],
       [
         "Optional • Investigate the weather post",
         g.records[b ? 7 : 6],
         "Log saved",
       ],
-      [
-        "Follow red cable into the Wall • Copy Gaia",
-        g.records[8],
-        "Gaia copied",
-      ],
+      ["Follow red cable · run Gaia together", g.records[8], "Gaia copied"],
       ["Decide at the ridge transmitter", f.vote, "Signal set"],
     ],
     reading: f.vote
       ? "Waiting for partner"
       : g.records[8]
         ? "Return to the mast with the red light"
-        : g.records[b ? 5 : 4] && !g.records[b ? 4 : 5]
+        : g.half[d] && !g.half[p]
           ? "Partner needs the other signal"
           : "Stoves restore heat • Stay low",
   };
@@ -269,35 +291,33 @@ export function Clipboard({
   const [open, setOpen] = useState(true);
   const form = sheet(g, d, t);
   const previous = useRef(form);
-  const [checks, update] = useState<{ line: string; until: number }[]>([]);
   useEffect(() => {
     const before = previous.current;
     previous.current = form;
-    if (before.key !== form.key) return;
-    const added = form.items.filter(
-      (item, i) => item[1] && !before.items[i][1],
-    );
-    if (!added.length) {
-      if (form.items.some((item, i) => !item[1] && before.items[i][1]))
-        update((old) =>
-          old.filter(
-            (c) => !form.items.some((item) => !item[1] && item[2] === c.line),
-          ),
-        );
-      return;
-    }
-    checkSound();
-    update((old) => [
-      ...old.filter(
-        (c) => c.until > t && !added.some((item) => item[2] === c.line),
-      ),
-      ...added.map((item) => ({ line: item[2], until: t + 2000 })),
-    ]);
-  }, [form, t]);
+    if (
+      before.key === form.key &&
+      form.items.some((it, i) => it[1] && !before.items[i]?.[1])
+    )
+      checkSound();
+  }, [form]);
+  const hints =
+    d === "A"
+      ? [
+          "The bell still carries through the steel. Count the strikes.",
+          "Check what each breaker costs. The fan draws from the same supply.",
+          "Match the dial to the bell count. Cut music and heating, then start the fan.",
+        ]
+      : [
+          "The intercom is dead. Look for the brass bell.",
+          "The number of strikes gives Maren the vent number.",
+          "Press " +
+            keyLabel("Space") +
+            " to ring the vent number. Reset the intercom when the air clears.",
+        ];
   useEffect(() => {
     function toggle(e: KeyboardEvent) {
       if (
-        e.key !== "Tab" ||
+        codeFor(e) !== "Tab" ||
         modal ||
         e.target instanceof HTMLInputElement ||
         e.ctrlKey ||
@@ -335,7 +355,7 @@ export function Clipboard({
                 ? "FIELD NOTES"
                 : "EMERGENCY PROCEDURE"
             : "CHECKLIST"}
-          <kbd>Tab</kbd>
+          <kbd>{keyLabel("Tab")}</kbd>
         </button>
         {open && (
           <>
@@ -348,17 +368,22 @@ export function Clipboard({
                 </li>
               ))}
             </ol>
-            <div className="reading">{form.reading}</div>
+            <div className="reading" aria-live="polite">
+              {form.reading}
+            </div>
+            {form.key === "air" && !g.fan && (
+              <div className="aid">
+                {hints[g.hints[d] - 1]}
+                {g.hints[d] < 3 && (
+                  <button onClick={() => send("hint")}>
+                    Field hint · {g.hints[d] + 1}/3
+                  </button>
+                )}
+              </div>
+            )}
           </>
         )}
       </aside>
-      <div className="confirm" role="status">
-        {checks
-          .filter((c) => c.until > t)
-          .map((c) => (
-            <div key={c.line + c.until}>✓ {c.line}</div>
-          ))}
-      </div>
     </>
   );
 }

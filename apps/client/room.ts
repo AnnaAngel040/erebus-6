@@ -27,9 +27,19 @@ import {
   type Deck,
 } from "../../packages/game";
 type Mat = T.Material | string;
-export function build(scene: T.Scene, deck: Deck) {
+export async function build(
+  scene: T.Scene,
+  deck: Deck,
+  stage: (label: string) => void,
+) {
+  const yieldScene = async (label: string) => {
+    stage(label);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  await yieldScene("Fitting the wheelhouse");
   const B = deck === "B",
     root = new T.Group();
+  root.visible = false;
   scene.add(root);
   const stations = camps(deck),
     ridges = rocks(deck);
@@ -686,6 +696,7 @@ export function build(scene: T.Scene, deck: Deck) {
   box(1.245, -1.14, 11.981, 0.096, 0.783, 1.09, wood);
   hit("log", 1.14, -1.12, 11.97, 0.18, 0.8);
   hits.at(-1)!.scale.z = 65;
+  await yieldScene("Wiring the engine room");
   // Machinery bay
   box(0, -5.32, 24, 9.8, 0.2, 8.2, black);
   box(0, -2.05, 24, 9.8, 0.19, 8.2, gray);
@@ -1051,19 +1062,20 @@ export function build(scene: T.Scene, deck: Deck) {
   sweep.geometry.translate(0, 0.09, 0);
   changes.push((g, t) => (sweep.rotation.z = -t * 0.001));
   live(-2.8, 1.37, -0.612, 0.73, 0.16, (g) =>
-    g.scan ? "SENTINEL " + lanes[route(g).bird] : "ICE RADAR",
+    !B && g.scan ? "BIRD " + lanes[route(g).bird] : "ICE RADAR",
   );
   key("scan", "SCAN ICE", -3, 1.097, -0.62, 0.33, green);
-  key("report", "SEND", -2.62, 1.097, -0.62, 0.3, amber);
+  key("report", "PING", -2.62, 1.097, -0.62, 0.3, amber);
   wheel(3.72, 1.185, -0.383, 0.27, wood);
   ring(3.72, 1.185, -0.38, 0.244, 0.012, brass);
   live(2.97, 1.405, -0.61, 0.943, 0.21, (g) =>
     g.leg === 1
       ? "ENGINES OFF"
-      : "ROCK  " +
-        (g.beam ? lanes[route(g).rock] : "–") +
-        (g.met ? "|SENTINEL " : "|AT REST ") +
-        (g.report ? lanes[route(g).bird] : "–"),
+      : B
+        ? "ROCK " +
+          (g.beam ? lanes[route(g).rock] : "–") +
+          (g.report ? "|MAREN • REPORT RX" : "|HELM")
+        : "HELM / ELLIS",
   );
   key("drift", "CUT ENGINES", 2.73, 1.148, -0.607, 0.453);
   key("beam", "SPOTLIGHT", 3.19, 1.148, -0.607, 0.416, amber);
@@ -1401,6 +1413,7 @@ export function build(scene: T.Scene, deck: Deck) {
       });
     }
   }
+  await yieldScene("Opening the chart archive");
   // Chart archive and wet lab, each with a recessed workbench and a clear central aisle.
   for (const s of [-1, 1]) {
     const lab = s > 0,
@@ -2073,6 +2086,7 @@ export function build(scene: T.Scene, deck: Deck) {
     rim.intensity = g.sealed ? 1.61 : 4.4;
   });
 
+  await yieldScene("Sounding the shelf");
   // Seascape anchored to the vessel. Swells use a continuous displaced mesh.
   const oceanGeo = new T.PlaneGeometry(180, 180, 115, 115);
   oceanGeo.rotateX(-P / 2);
@@ -2781,6 +2795,7 @@ export function build(scene: T.Scene, deck: Deck) {
       0.58,
       0.059,
     );
+  await yieldScene("Surveying both shores");
   // The field surface uses the same cross-sections and elevations as the movement model.
   const deckGlass = lit("#d6a369"),
     iron = surface.iron,
@@ -3425,6 +3440,39 @@ export function build(scene: T.Scene, deck: Deck) {
       hits.at(-1)!.rotation.y = handed;
     }
     cyl(x, y + 3.29, z, 0.035, 1.46, gray);
+    if (mast) {
+      const beacon = lit("#f6090a");
+      beacon.fog = false;
+      const flare = glow(
+        ground,
+        x - s * 0.26,
+        y + 4.12,
+        z,
+        3.9,
+        0xff0011,
+        0.79,
+      );
+      for (const h of [3.78, 4.1, 4.42]) cyl(x, y + h, z, 0.21, 0.235, beacon);
+      for (const k of [-1, 1])
+        box(x - s * 0.34, y + 1.62, z + k * 0.79, 0.104, 2.32, 0.094, beacon);
+      ink(
+        "RIDGE   /   RADIO",
+        x - s * 0.391,
+        y + 2.33,
+        z,
+        1.57,
+        0.236,
+        "#930916",
+        "#fff9e1",
+        handed,
+      );
+      changes.push((g, t, slow) => {
+        flare.material.opacity = slow
+          ? 0.64
+          : 0.57 + 0.29 * Math.sin(t * 0.0041);
+      });
+      continue;
+    }
     ball(x, y + 4.021, z, 0.124, amber);
     glow(ground, x, y + 4.021, z, 2.4, 0xff9c39, 0.84);
     glow(ground, x - s * 0.98, y + 2.192, z, 1.26, 0xff9933, 0.54);
@@ -3459,14 +3507,15 @@ export function build(scene: T.Scene, deck: Deck) {
     const f = g.suit[deck];
     ground.visible = !!g.hatch[deck];
     const [x, z] = g.pose[deck];
+    const drill = !!g.outside[deck] && Math.abs(x) < 16;
     hunter.position.set(
-      s * f.hunter,
-      fieldHeight(f.hunter, f.offset),
-      ez + f.offset,
+      s * (drill ? 20 : f.hunter),
+      drill ? fieldHeight(20, -1.8) : fieldHeight(f.hunter, f.offset),
+      ez + (drill ? -1.8 : f.offset),
     );
     const charge = predatorState(f, t) === "CHARGE",
       moving = charge || t < f.trail || B || t - f.distract < 16000;
-    if (moving)
+    if (moving || drill)
       hunter.rotation.y = Math.atan2(
         x - hunter.position.x,
         z - hunter.position.z,
@@ -3498,6 +3547,7 @@ export function build(scene: T.Scene, deck: Deck) {
       : 0;
   });
 
+  await yieldScene("Laying the observatory cable");
   // A hand-laid line disappears under the cliff. Roof and side walls share one continuous shell.
   const tunnel = new T.PlaneGeometry(1, 1, 40, 150);
   const tp = tunnel.attributes.position;
@@ -3572,6 +3622,41 @@ export function build(scene: T.Scene, deck: Deck) {
   }
   crag(ground, s * 60, 10, ez - 27, 8, 9.21, 12, glacier, 0.06);
   crag(ground, s * 60, -0.5, ez - 61, 11, 9, 5, glacier, 0.06);
+  // The prints cross the cable and stop inside the ice.
+  for (let i = 0; i < 11; i++) {
+    const q = -31.7 - 0.14 * i + (i % 2 ? 0.11 : 0),
+      a = tunnelAxis(q) - 2.3 + i * 0.462;
+    const y = fieldHeight(a, q);
+    put(
+      new T.SphereGeometry(1, 12, 7).scale(0.126, 0.012, 0.053),
+      surface.mud,
+      s * a,
+      y + 0.015,
+      ez + q,
+    );
+    for (let toe = 0; toe < 5; toe++)
+      ball(
+        s * (a + 0.143 - toe * 0.007),
+        y + 0.014,
+        ez + q - 0.052 + 0.024 * toe,
+        0.017,
+        surface.mud,
+      );
+  }
+  const markerX = s * tunnelAxis(-32),
+    markerY = fieldHeight(Math.abs(markerX), -32);
+  ink(
+    "03   /   INNER DOOR",
+    markerX,
+    markerY + 2.67,
+    ez - 32,
+    1.98,
+    0.19,
+    "#261918",
+    "#ffb573",
+  );
+  for (const k of [-1, 1])
+    cyl(markerX + k * 0.86, markerY + 3.48, ez - 32, 0.036, 1.49, iron);
   const caveLamp = spot(0, 0, 0, 0xff2915, 0, 7.5);
   const markers: T.Sprite[] = [];
   for (let q = -17; q >= -49; q -= 6) {
@@ -3752,7 +3837,13 @@ export function build(scene: T.Scene, deck: Deck) {
     new T.PointsMaterial({ size: 0.043, color: 0xe4fcff }),
   );
   root.add(snow);
+  await yieldScene("Securing the decks");
+  let batchAt = performance.now();
   for (const [id, { material: m, geos }] of fixed) {
+    if (performance.now() - batchAt > 30) {
+      await yieldScene("Securing the decks");
+      batchAt = performance.now();
+    }
     const combined = new T.Mesh(mergeGeometries(geos), m);
     root.add(combined);
     combined.castShadow = combined.receiveShadow =
@@ -3872,19 +3963,20 @@ export function build(scene: T.Scene, deck: Deck) {
     horizon.visible = out && !!g.hatch[deck] && Math.abs(g.pose[deck][0]) > 1;
     sun.visible = !B;
     leviathan.visible = B;
-    bird.position.x = (pass.bird - 1) * 3.45;
+    bird.visible = !B || (!!g.attack && t - g.attack < 2000);
+    bird.position.x = B ? 0 : (pass.bird - 1) * 3.45;
     const strike = Math.max(0, Math.min(1, (t - g.attack) / 1550));
     const rush =
       g.attack && t - g.attack < 3100
         ? Math.min(strike, (3100 - t + g.attack) / 850)
         : 0;
     bird.position.z = -10 + 6.9 * rush;
-    bird.rotation.y = flash ? 0.54 * (pass.bird - 1) : 0;
+    bird.rotation.y = !B && flash ? 0.54 * (pass.bird - 1) : 0;
     bird.rotation.x = 0.29 * rush;
     bird.position.y = 0.42 + 0.22 * rush * Math.abs(Math.sin(t * 0.014));
-    bird2.visible = !!g.met && !g.leg;
+    bird2.visible = !B && !!g.met && !g.leg;
     reef.position.x = (pass.rock - 1) * 3.5;
-    reef.visible = flash;
+    reef.visible = flash && B;
     search.intensity = flash ? 65 : 0;
     snow.position.y = slow ? -7 : -6 - ((t * 0.001) % 6);
     const age = Math.max(0, (t - (g.hatch[deck] || t)) * 0.001);
@@ -3933,6 +4025,16 @@ export function build(scene: T.Scene, deck: Deck) {
       oceanGeo.computeVertexNormals();
     }
   }
+  await yieldScene("Checking textures and equipment");
+  try {
+    await surface.ready();
+  } catch (error) {
+    scene.remove(root);
+    surface.dispose();
+    throw error;
+  }
+  root.visible = true;
+  stage("Warming the lights");
   return {
     frame,
     hits,

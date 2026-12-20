@@ -11,7 +11,7 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
   function add(at: number, id: Line, offset = 0, duration = 5000) {
     if (at && t >= at + offset) cues.push([at + offset, id, duration]);
   }
-  add(g.start, "holiday", 100, 5700);
+  add(g.watchAt || g.start, "holiday", 100, 5700);
   add(g.sampleDue, "shelf", 0);
   add(g.sampleDue, "lock", 4900);
   add(g.wake, "seal", 2900);
@@ -70,6 +70,7 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
     add(g.contradiction, "deny", 2350, 2530);
     add(g.contradiction, "who", 5860, 1940);
   }
+  if (g.end) cues.length = 0;
   add(g.end, reply(g), 0, 4800);
   const [at, id, length] = cues.sort((a, b) => b[0] - a[0])[0] || [
     0,
@@ -87,6 +88,62 @@ export function Story({ g, d, t }: { g: Game; d: Deck; t: number }) {
     } else if (!active) stopSpeech();
   }, [active, id, at, length]);
   useEffect(() => stopSpeech, []);
+  if (g.end && t - g.end >= 4800) {
+    const outcome = reply(g),
+      age = t - g.end;
+    const [who, line, drop] = {
+      sealedReply: [
+        "Breach control",
+        "Pumps stopped. The loss has levelled off.",
+        0,
+      ],
+      splitReply: [
+        "Trawler · Kala",
+        "One faint position. Altering course south.",
+        4,
+      ],
+      openReply: [
+        "Fleet command",
+        "Nine files authenticated. All ships hold at sixty south. Keep the passage clear.",
+        2,
+      ],
+      fleetReply: [
+        "Fleet command",
+        "Coordinates received. Three ships have turned for the breach. Erebus, guide us in.",
+        8,
+      ],
+    }[outcome] as [string, string, number];
+    const level = 12 - Math.round(Math.min(1, (age - 4800) / 5200) * drop);
+    return (
+      <section className="aftermath">
+        <div>
+          <small>
+            D–6　/　BREACH 04　/　{drop ? "LOSING AETHER" : "SEALED"}
+          </small>
+          <h2>EARTH　{level}%</h2>
+          <meter min={0} max={12} value={level} low={7} optimum={12} />
+          <p>
+            <b>{who}</b>　{line}
+          </p>
+          {age > 8500 && (
+            <p>
+              {d === "A"
+                ? "Maren rubs the salt from the photograph. There’s a wet thumbprint on Jonas’s side of the glass."
+                : "Ellis cuts the intercom wire. Maren’s voice keeps coming through the loose end."}
+            </p>
+          )}
+          {age > 11300 && (
+            <p>
+              <b>{d === "A" ? "Ellis" : "Maren"}</b>　
+              {d === "A"
+                ? "Keep talking to me. I need to know which one is you."
+                : "Four plates, Ellis. You and me. Who else came home?"}
+            </p>
+          )}
+        </div>
+      </section>
+    );
+  }
   if (!active) return null;
   return (
     <div className="dialogue" data-actor={lines[id][0]} aria-live="polite">

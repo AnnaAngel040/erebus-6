@@ -1369,3 +1369,475 @@ kbd {
   text-transform: uppercase;
   font-size: 11px;
 }
+
+/* Watch instruments */
+.cover section {
+  width: min(92vw, 535px);
+  max-height: 94vh;
+  overflow: auto;
+  padding: 20px 28px;
+}
+.cover section label,
+.access summary {
+  font-size: 15px;
+  margin: 10px 0;
+  cursor: pointer;
+}
+.access details div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.access details button {
+  padding: 7px 9px;
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.loading,
+.aftermath {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 45% 35%, #112931, #02070b 80%);
+  font: 16px "IBM Plex Mono";
+  color: #ecf0e8;
+}
+.loading article,
+.aftermath > div {
+  padding: 28px;
+  width: min(83vw, 500px);
+  border-left: 2px solid #e8ae67;
+}
+.loading p {
+  border-top: 1px solid #83a49d55;
+  padding: 14px 0;
+}
+.loading b,
+.returnKey {
+  float: right;
+  color: #97edde;
+}
+.aftermath > div {
+  width: min(85vw, 660px);
+}
+.aftermath h2,
+.loading h2,
+.model h2 {
+  font: 44px "Barlow Condensed";
+  letter-spacing: 0.02em;
+  margin: 10px 0;
+}
+.aftermath p {
+  font: calc(18px * var(--captions))/1.5 Georgia;
+  color: #ffe7c7;
+}
+.aftermath meter,
+.meters meter {
+  display: block;
+  width: 100%;
+  height: 16px;
+  margin-bottom: 9px;
+}
+.aftermath b {
+  color: #c7f2eb;
+}
+.play .clipboard {
+  transform: none;
+  zoom: var(--hud);
+  top: 48px;
+  width: min(269px, 29vw);
+  max-height: calc(76vh / var(--hud));
+  overflow: auto;
+}
+.play .clipboard.folded {
+  width: max-content;
+}
+.play .clipboard li,
+.play .clipboard .reading {
+  font-size: 13px;
+  line-height: 1.27;
+}
+.play .clipboard .binder,
+.play .clipboard strong {
+  font-size: 14px;
+}
+.aid {
+  font: 13px/1.3 "IBM Plex Mono";
+  margin-top: 6px;
+}
+.aid button,
+.collect button {
+  border: 1px solid currentColor;
+  background: none;
+  color: inherit;
+  padding: 6px 9px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.collect {
+  margin: 14px 0;
+}
+.play .collect button {
+  float: none;
+  font-size: 17px;
+  color: #533510;
+  background: #f9da92;
+}
+.play .moves {
+  font-size: calc(12px * var(--hud));
+  max-width: 68vw;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+.moves .done {
+  color: #a8f4c8;
+  text-decoration: line-through;
+}
+.moves .bare {
+  display: inline;
+  padding: 2px 9px;
+  font-size: inherit;
+}
+.play .controlTip,
+.play .notice,
+.pending,
+.signalCue,
+.trail {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 9vh;
+  max-width: 82vw;
+  white-space: normal;
+  width: max-content;
+  text-align: center;
+  color: #f8f2df;
+  background: #041013ed;
+  border-bottom: 2px solid #f2bf72;
+  font: calc(14px * var(--hud))/1.4 "IBM Plex Mono";
+  padding: 6px 11px;
+  pointer-events: none;
+  z-index: 6;
+}
+.play .notice {
+  bottom: 17vh;
+  color: #b2e7d5;
+  border: 0;
+  z-index: 19;
+}
+.play:has(.model, .transmit, .ledger, .chart) .notice {
+  bottom: 1vh;
+}
+.play .thermo {
+  top: 65px;
+  bottom: auto;
+  font: calc(12px * var(--hud))/1.55 "IBM Plex Mono";
+  max-width: 31vw;
+  background: #021013cb;
+}
+.pending {
+  pointer-events: auto;
+  z-index: 9;
+}
+.pending button {
+  padding: 6px 9px;
+  font: inherit;
+  margin: 0;
+}
+.trail {
+  bottom: 24%;
+  max-width: min(560px, 62vw);
+}
+.signalCue {
+  bottom: 73%;
+  color: #f1d4a0;
+}
+.play .dialogue,
+.play .radioCall {
+  top: 8%;
+  bottom: auto;
+  left: 53%;
+  max-width: 41vw;
+  font-size: calc(clamp(15px, 1.2vw, 21px) * var(--captions));
+  padding: 0.45em 0.75em;
+  z-index: 5;
+  pointer-events: none;
+}
+.play .radioCall {
+  top: auto;
+  bottom: 23%;
+  font-family: "IBM Plex Mono";
+  font-size: calc(14px * var(--captions));
+}
+.play .line,
+.play .type {
+  z-index: 19;
+  bottom: 30%;
+}
+.play:has(.model, .scope, .ledger, .transmit, .chart) .dialogue {
+  top: auto;
+  bottom: 1.5%;
+  max-width: 84vw;
+  left: 50%;
+  z-index: 15;
+  background: #010a0af7;
+}
+.play .transmit {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  padding: 25px;
+  max-height: 93vh;
+  overflow: auto;
+  width: min(90vw, 575px);
+}
+.play .transmit p {
+  font-size: calc(16px * var(--hud));
+  margin: 0.65em 0;
+}
+.play .transmit button,
+.play .ledger button,
+.reel footer button,
+.chart button {
+  min-height: 36px;
+  font-size: calc(14px * var(--hud));
+}
+.reel footer {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.reel .reellines p {
+  font-size: calc(clamp(15px, 1.46vw, 23px) * var(--captions));
+}
+.model {
+  position: absolute;
+  inset: 4% 9% 12%;
+  background: radial-gradient(ellipse at left, #0b2428, #051011);
+  display: grid;
+  grid-template-columns: 45% 55%;
+  align-items: center;
+  z-index: 13;
+  overflow: auto;
+  box-shadow:
+    0 0 0 100vmax #010507b0,
+    0 0 30px #000;
+  border: 1px solid #79c7a771;
+  color: #e5eddf;
+  font: calc(15px * var(--hud))/1.35 "IBM Plex Mono";
+}
+.model svg {
+  width: 100%;
+  max-height: 75vh;
+  fill: #dbf3e5;
+  font: 13px "IBM Plex Mono";
+  letter-spacing: 1.5px;
+}
+.model article {
+  padding: 20px 7% 24px 4%;
+}
+.model button {
+  padding: 8px 10px;
+  margin: 4px 6px 0 0;
+  width: auto;
+  border: 1px solid #7caa93;
+  background: #10312b;
+  color: #dcfff2;
+  font: inherit;
+}
+.model button:hover,
+.model button:focus {
+  background: #b5f2df;
+  color: #071111;
+}
+.model button:disabled {
+  opacity: 0.6;
+}
+.model small,
+.model b,
+.model h3,
+.loading small,
+.aftermath small {
+  color: #fbd28b;
+}
+.meters {
+  background: #041011;
+  padding: 10px 14px;
+}
+.contrast
+  .play
+  :is(
+    .notice,
+    .moves,
+    .controlTip,
+    .thermo,
+    .dialogue,
+    .stationId,
+    .radioCall,
+    .settings,
+    .voice,
+    .trail,
+    .signalCue,
+    .binder,
+    .type,
+    .line
+  ) {
+  background: #000;
+  color: white;
+  text-shadow: none;
+  border: 1px solid white;
+}
+.contrast .play .clipboard {
+  color: #060808;
+  background: #fff;
+  opacity: 1;
+}
+.contrast .clipboard :is(.reading, li, strong) {
+  color: #000;
+}
+.contrast .reelcopy {
+  background: #000d;
+  padding: 14px;
+  color: white;
+}
+button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #f4bb63;
+  outline-offset: 2px;
+}
+@media (max-width: 950px), (max-height: 620px) {
+  .play .clipboard {
+    top: 34px;
+    padding: 10px 11px;
+  }
+  .play .clipboard li {
+    margin: 3px 0;
+    font-size: 12px;
+  }
+  .model {
+    inset: 1% 2% 9%;
+  }
+  .play .moves {
+    bottom: 1vh;
+  }
+  .play .dialogue {
+    max-width: 46vw;
+    left: 57%;
+  }
+  .play .thermo {
+    top: 35px;
+    padding: 6px;
+  }
+}
+
+.contrast .play .binder kbd {
+  color: #fff;
+  border-color: #fff;
+}
+.play .moves {
+  pointer-events: none;
+}
+.moves button {
+  pointer-events: auto;
+}
+.play .loading button,
+.cover button {
+  min-height: 38px;
+}
+.play:has(.model) .line,
+.play:has(.model) .type {
+  bottom: 6%;
+  z-index: 22;
+}
+.play .type input {
+  font-size: 16px;
+}
+.play .stationId,
+.play .voice,
+.play button.settings {
+  font-size: calc(12px * var(--hud));
+}
+.play .sightinfo {
+  font-size: calc(15px * var(--hud));
+}
+.play:has(.model) .voice {
+  z-index: 16;
+}
+.contrast .play .clipboard li.checked {
+  color: #085629;
+}
+
+/* Full-screen overlays must not inherit the lobby form width. */
+.play :is(.loading, .aftermath, .model) {
+  width: auto;
+  gap: 0;
+}
+.play .loading,
+.play .aftermath {
+  overflow: auto;
+}
+.model article > div:not(.meters) {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+.model button {
+  height: auto;
+  min-height: 39px;
+}
+.model .returnKey {
+  float: none;
+  display: block;
+  margin: 0 0 12px auto;
+}
+.model article {
+  min-width: 0;
+}
+.play:has(.dialogue):has(.model, .transmit, .ledger, .chart) .notice {
+  bottom: auto;
+  top: 1.3%;
+  right: 3%;
+  left: auto;
+  transform: none;
+  max-width: 65vw;
+}
+.play:has(.model, .transmit, .ledger, .chart) .dialogue {
+  max-width: 78vw;
+  bottom: 1vh;
+  max-height: 18vh;
+  overflow-y: auto;
+}
+.play:has(.dialogue) .transmit {
+  top: 43%;
+  max-height: 76vh;
+}
+.play:has(.dialogue) .model {
+  bottom: 18%;
+}
+.play .notice {
+  animation: none;
+}
+.model .meters,
+.aftermath meter {
+  color: #ecf6df;
+}
+@media (max-width: 700px) {
+  .play .model {
+    grid-template-columns: 1fr;
+  }
+  .model svg {
+    height: 40vh;
+  }
+  .model article {
+    padding: 10px 18px;
+  }
+  .play .dialogue {
+    max-width: 61vw;
+    left: 62%;
+  }
+}
+
+.play .moves span + span {
+  margin-left: 1em;
+}

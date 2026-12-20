@@ -5,7 +5,7 @@ import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { useWire } from "./net";
 
 // View-space contact shading. Read the existing depth buffer, with no second scene pass.
-export function Film() {
+export function Film({ reduced }: { reduced: boolean }) {
   const { gl } = useThree();
   const pipeline = useMemo(() => {
     const target = new T.WebGLRenderTarget(1, 1, {
@@ -118,10 +118,15 @@ export function Film() {
     target.setSize(size.x, size.y);
     uniforms.pixel.value.set(1 / size.x, 1 / size.y);
     uniforms.proj.value.copy(camera.projectionMatrixInverse);
-    uniforms.time.value += dt;
-    uniforms.frost.value = g ? Math.max(0, 1 - g.suit[deck].heat / 65) : 0;
+    if (!reduced) uniforms.time.value += dt;
+    uniforms.frost.value = g
+      ? Math.min(
+          reduced ? 0.12 : 0.48,
+          Math.max(0, 1 - g.suit[deck].heat / 65) * 0.68,
+        )
+      : 0;
     uniforms.fringe.value =
-      g && !localStorage.reduced?.includes("true")
+      g && !reduced
         ? Math.max(
             g.leg ? 0.35 : 0,
             g.radio ? 0.96 : 0,

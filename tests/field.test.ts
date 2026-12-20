@@ -50,6 +50,9 @@ test("Field progress waits for evidence, a local receiver and a decision from bo
   act(g, "A", { op: "verdict", value: 1 }, ++t);
   assert.ok(!g.end);
   act(g, "B", { op: "verdict", value: 2 }, ++t);
+  assert.ok(!g.end);
+  t += 8100;
+  advance(g, t);
   assert.ok(g.end);
   assert.match(outcome(g), /trawler/);
   g.suit.A.vote = 2;
@@ -110,6 +113,7 @@ for (const d of ["A", "B"] as const)
     const g = shore();
     let t = 100000;
     g.records[4] = g.records[5] = 10;
+    g.half.A = g.half.B = 10;
     g.pose[d] = [sign(d) * 60, exitZ(d) - 12, 0];
     for (let q = -12; q > -54; q -= 0.25) {
       const x = sign(d) * tunnelAxis(q),
@@ -119,7 +123,8 @@ for (const d of ["A", "B"] as const)
       assert.equal(g.pose[d][1], z);
     }
     act(g, d, { op: "inspect", value: 8 }, ++t);
-    assert.ok(g.records[8]);
+    assert.ok(!g.records[8]);
+    g.records[8] = t; // Traversal back after the joint run, exercised in game.test
     for (let i = 0; i < 260; i++) {
       const a = guide(g, d),
         [x, z] = g.pose[d];

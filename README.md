@@ -6,10 +6,10 @@ A first-person expedition for two players or one player with a scripted partner.
 
 Use a desktop browser with WebGL 2 and headphones. Run `npm ci`, then `npm run dev` to build and start the game at http://127.0.0.1:4173. Rebuild and restart after changes. `npm start` alone serves the last build.
 
-- Maren selects **Host expedition** and shares the room link. Ellis opens the link in another browser tab or on a different computer and selects **Connect to Deck B**. The six characters also work from the join screen.
-- For a single player, host a room and choose **Solo**. Ellis explores the other shore and follows your final decision.
-- Ready up and click **Begin expedition**. Each crew member advances five frames independently. Both must finish before midnight watch begins. Reconnecting in the same browser tab restores a reserved seat while the session is available.
-- Walk with WASD, drag to look and click a control or aim and press E. Tab toggles the watch card, J opens the diary and Esc opens settings. F9 shows active collision boxes. The deck controls give instructions when hovered.
+- Maren selects **Multiplayer expedition** and shares the room link. Ellis opens the link in another browser tab or on a different computer and selects **Connect to Deck B**. The six characters also work from the join screen.
+- For a single player, choose **Single-player expedition**. Ellis explores the other shore and follows your final decision.
+- Once both seats show ready, Maren clicks **Begin expedition**. Each crew member advances five frames independently. Both must finish and both decks must render before movement begins. The last frame counts as reading Jonas’s card. Reconnecting in the same browser tab restores a reserved seat while the session is available.
+- Walk with WASD, drag to look and click a control or aim and press E. Tab toggles the watch card, J opens the diary and Esc opens settings. F9 shows active collision boxes. Hover to see range and prerequisites. Esc opens HUD and caption scales, contrast, motion, crouch and key bindings. The bindings below are the defaults.
 - Space rings the bell, marks a sight when the scope is open, or sounds your partner’s horn outside. R opens the mast scope beside the engineering controls. F toggles the flashlight. Hold C to crouch behind cover or Shift to run.
 - After repairing the intercom, hold T to talk and use Enter to type. The browser needs microphone permission on localhost or HTTPS. Live microphone packets go to the other seat through the game server. They do not go to the language model. This is a playtest, so keep room links private and avoid sensitive information.
 
@@ -20,6 +20,12 @@ For different networks, install [cloudflared](https://developers.cloudflare.com/
 The local mix combines 13 CC0 recordings with Web Audio effects and music. The holiday theme uses the public-domain Jingle Bells melody. The general distress calls and breathing are excerpts. Most scripted lines are captioned, accompanied by squelch and signal tones. There is no system speech engine.
 
 The script keys are in [lines.json](packages/lines.json). Drop a cleared performance such as `meet.wav` or `meet.mp3` into `public/assets/voices/`. Rebuild to regenerate the manifest, then restart. Use one format per ID, natural delivery and a take that fits the cue in Story.tsx or Prologue.tsx. Human dialogue goes through a 350–2800 Hz radio filter at original speed. Voice files for Cabin OS and Directorate–6 are generated separately with Polly on AWS deployment. Keep original recordings outside the public directory if they should stay private.
+
+## Recovery and playtesting
+
+Refresh in the same tab to reclaim your seat. Leave the server and the original browser tab available if the network drops. The connection retries automatically. The local server restores unexpired checkpoints at startup from the same port and project folder. Local room files under `build/sessions-PORT` include private seat tokens and recent text chat. Keep them out of bug reports. `EREBUS_STATE` overrides the directory. The temporary tunnel server uses `sessions-0`. Voice is forwarded live.
+
+[Playtest notes](PLAYTEST.md) covers observations, the recovery matrix and the blind-pair protocol.
 
 ## Verification
 

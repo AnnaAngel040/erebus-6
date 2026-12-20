@@ -196,6 +196,23 @@ export function sound(g: Game | undefined, d: Deck) {
       }
     }
 
+    if (g.balance === 1 && !prev.balance) {
+      sample("radio", 0.09, 0.4, 0, 0.32);
+      sample("hello", 0.13, 0.4, 2.77, 0.68, 0.35, true);
+    }
+    if (g.trailSeen[d] && !prev.trailSeen[d]) {
+      sample("snow", 0.28, -0.56, 2.1, 0.34);
+      sample("snow", 0.16, 0.54, 2.1, 0.34, 0.78);
+      sample("distress", 0.14, -0.09, 2.29, 1.45, 1.6, true);
+    }
+    if (g.tuned[d] && !prev.tuned[d])
+      tone(402, 601, 0.18, 0.07, "sine", master);
+    if (g.simulation && !prev.simulation) {
+      sample("breaker", 0.24, b ? 0.43 : -0.43, 1.31, 0.59);
+      sample("ship", 0.105, 0.07, 0, 4.5, 0.48);
+      tone(110, 43, 6.7, 0.11, "sine", master, 1.5);
+    }
+    if (g.end && !prev.end) sample("radio", 0.11, 0.1, 0, 0.28, 4.65);
     if (f.distract !== old.distract && f.distract) {
       sample("ship", 0.136, 0.56, 0, 4.6);
       tone(107, 98, 3, 0.135, "sine", master, 0, 0.63);

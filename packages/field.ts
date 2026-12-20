@@ -37,7 +37,7 @@ export function area(g: Game, d: Deck) {
   return { camp, warm, r, q };
 }
 export const found = (g: Game, d: Deck) => g.records[d === "A" ? 4 : 5];
-export const vaultReady = (g: Game) => g.records[4] && g.records[5];
+export const vaultReady = (g: Game) => !!(g.half.A && g.half.B);
 export function updateField(g: Game, d: Deck, t: number) {
   if (!g.outside[d] || g.end) return;
   const f = g.suit[d],
@@ -64,6 +64,12 @@ export function updateField(g: Game, d: Deck, t: number) {
     -(Math.sin(g.pose[d][2]) * dx + Math.cos(g.pose[d][2]) * dz) /
     Math.max(0.01, dist);
   const lured = !!f.distract && t - f.distract < 16000;
+  // Gangway floodlights reveal a hunter behind a guard rail. It cannot pursue until the player steps beyond the railing.
+  if (r >= 12 && r < 16) {
+    f.attention = f.torch ? 0.62 : 0.16;
+    f.charge = f.trail = f.lit = 0;
+    return;
+  }
   const visible = !lured && !warm && !covered && dist < 23;
   const light = visible && f.torch && facing > 0.86;
   f.lit = light ? f.lit + dt : 0;
@@ -196,7 +202,7 @@ export function canInspect(g: Game, d: Deck, id: number) {
     if (
       !vaultReady(g) ||
       !g.outside[d] ||
-      Math.hypot(x * s - tunnelAxis(-55), z - exitZ(d) + 55.3) > 2.56
+      Math.hypot(x * s - tunnelAxis(-55), z - exitZ(d) + 55.3) > 3.15
     )
       return;
   } else if (id < 4) {
@@ -208,7 +214,7 @@ export function canInspect(g: Game, d: Deck, id: number) {
       [3.1, 27.94],
     ][id];
     if (
-      Math.hypot(x - a, z - b) > 2.42 ||
+      Math.hypot(x - a, z - b) > 3.15 ||
       ((id === 1 || id === 2) && Math.abs(x) < 2)
     )
       return;
@@ -218,14 +224,14 @@ export function canInspect(g: Game, d: Deck, id: number) {
     if (
       !g.outside[d] ||
       id !== 4 + 2 * i + Number(d === "B") ||
-      Math.hypot(x * s - a, z - exitZ(d) - b) > 2.5
+      Math.hypot(x * s - a, z - exitZ(d) - b) > 3.15
     )
       return;
   }
   return true;
 }
 export function investigate(g: Game, d: Deck, id: number, t: number) {
-  if (canInspect(g, d, id) && !g.records[id]) g.records[id] = t;
+  if (id < 8 && canInspect(g, d, id) && !g.records[id]) g.records[id] = t;
 }
 export const reply = (g: Game) =>
   g.suit.A.vote !== g.suit.B.vote

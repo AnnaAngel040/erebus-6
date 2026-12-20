@@ -29,7 +29,7 @@ export function waypoint(g: Game, d: Deck): [number, number, string] {
       q = z - ez,
       [[a, bq], , [mx, mz]] = camps(d);
     if (r < 15.35) return [s * 15.6, ez, "Cross the gangway"];
-    if (!found(g, d)) {
+    if (!found(g, d) || !g.half[d]) {
       if (b && r < 26.7) return [-27, ez + 2, "Skirt the cliffs"];
       return [s * a, ez + bq, "Survey shelter"];
     }
@@ -39,10 +39,11 @@ export function waypoint(g: Game, d: Deck): [number, number, string] {
       const [h, j] = camps(d)[1];
       if (r < 44.5) return [-45, ez + 0.7, "Relay guide"];
       if (!g.records[7]) return [-h, ez + j, "Survey shelter"];
-      if (q < -2.55 && r < 59) return [-(h - 2.16), ez, "Past the relay"];
+      if (q < -1.55 && q > -9 && r < 59)
+        return [-(h - 2.16), ez, "Past the relay"];
     }
     if (r < 59.4 && q >= -1.6) return [s * 60, ez, "Trail"];
-    if (!b && !g.records[8] && q >= -13) return [60, ez - 14.1, "Tunnel"];
+    if (!g.records[8] && q >= -13) return [s * 60, ez - 14.1, "Tunnel"];
     if (q < -12 && !g.records[8]) {
       const u = Math.max(-55.25, q - 2.9);
       return [s * tunnelAxis(u), ez + u, "Follow the cable"];

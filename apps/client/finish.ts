@@ -1,13 +1,29 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 export function finishes(root: T.Group) {
+  const queue: Promise<void>[] = [];
+  let missing = "";
   const textures = new Map<string, T.Texture>(),
     loader = new T.TextureLoader();
   function texture(id: string, normal: boolean | "rough" = false) {
     const key =
       id + (normal === "rough" ? "_Rough" : normal ? "_nor_gl" : "_Diffuse");
     if (!textures.has(key)) {
-      const map = loader.load("/surfaces/" + key + ".jpg");
+      let done!: () => void;
+      queue.push(
+        new Promise<void>((resolve) => {
+          done = resolve;
+        }),
+      );
+      const map = loader.load(
+        "/surfaces/" + key + ".jpg",
+        done,
+        undefined,
+        () => {
+          missing = key;
+          done();
+        },
+      );
       if (!normal) map.colorSpace = T.SRGBColorSpace;
       map.wrapS = map.wrapT = T.RepeatWrapping;
       map.anisotropy = 4;
@@ -103,30 +119,34 @@ export function finishes(root: T.Group) {
         id,
         gltf.loadAsync("/props/" + id + ".glb").then((o) => o.scene),
       );
-    models
-      .get(id)!
-      .then((source) => {
-        if (disposed) return;
-        const model = source.clone(true),
-          b = new T.Box3().setFromObject(model),
-          v = b.getSize(new T.Vector3()),
-          center = b.getCenter(new T.Vector3());
-        const scale = size / (byHeight ? v.y : Math.max(v.x, v.z));
-        model.position.sub(new T.Vector3(center.x, b.min.y, center.z));
-        const holder = new T.Group();
-        holder.add(model);
-        holder.scale.setScalar(scale);
-        holder.rotation.y = angle;
-        holder.position.set(x, y, z);
-        parent.add(holder);
-        model.traverse((o) => {
-          if (o instanceof T.Mesh) {
-            o.castShadow = id !== "boulder_01";
-            o.receiveShadow = true;
-          }
-        });
-      })
-      .catch((e) => console.warn("Could not load", id, e));
+    queue.push(
+      models
+        .get(id)!
+        .then((source) => {
+          if (disposed) return;
+          const model = source.clone(true),
+            b = new T.Box3().setFromObject(model),
+            v = b.getSize(new T.Vector3()),
+            center = b.getCenter(new T.Vector3());
+          const scale = size / (byHeight ? v.y : Math.max(v.x, v.z));
+          model.position.sub(new T.Vector3(center.x, b.min.y, center.z));
+          const holder = new T.Group();
+          holder.add(model);
+          holder.scale.setScalar(scale);
+          holder.rotation.y = angle;
+          holder.position.set(x, y, z);
+          parent.add(holder);
+          model.traverse((o) => {
+            if (o instanceof T.Mesh) {
+              o.castShadow = id !== "boulder_01";
+              o.receiveShadow = true;
+            }
+          });
+        })
+        .catch(() => {
+          missing = id;
+        }),
+    );
   }
   function dispose() {
     disposed = true;
@@ -148,6 +168,10 @@ export function finishes(root: T.Group) {
     texture,
     project,
     prop,
+    async ready() {
+      await Promise.all(queue);
+      if (missing) throw Error("Missing ship asset • " + missing);
+    },
     dispose,
   };
 }

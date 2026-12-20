@@ -79,6 +79,12 @@ export async function handler(event: Event) {
       if (peer && a.audio) await post(peer, { voice: a.audio });
       return ok;
     }
+    const duplicate =
+      a.actionId &&
+      (["A", "B"] as const).some(
+        (d) =>
+          r.peers[d] === id && r.receipts[d].some((x) => x.id === a.actionId),
+      );
     const rev = r.game.rev;
     let deck;
     try {
@@ -99,10 +105,11 @@ export async function handler(event: Event) {
         (!g.leg || g.balance === 2),
       typed = a.op === "say" && last?.time === t;
     if (
+      !duplicate &&
       deck === "A" &&
       (quick ||
         discovery ||
-        (typed && (g.solo || (g.leg === 1 && g.balance < 2))))
+        (typed && (g.solo || (g.leg === 1 && g.balance === 1))))
     ) {
       const sig = [g.start, g.leg, g.balance, g.calls].join("-");
       if (!cached) {
@@ -171,7 +178,15 @@ export async function handler(event: Event) {
       (["A", "B"] as const).map((d) => {
         const to = r.peers[d];
         if (to && (changed || d === deck))
-          return post(to, { game: r.game, deck: d, now: t });
+          return post(to, {
+            game: r.game,
+            deck: d,
+            now: t,
+            ack:
+              d === deck && a.actionId
+                ? r.receipts[deck].find((x) => x.id === a.actionId)
+                : undefined,
+          });
       }),
     );
     return ok;

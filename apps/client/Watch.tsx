@@ -1,3 +1,7 @@
+import { Observatory } from "./Observatory";
+import { codeFor, keyLabel } from "./Access";
+import { readyToMove, names, END_MS } from "../../packages/game";
+import { useWire } from "./net";
 import { Journal, FieldHUD, files } from "./Journal";
 import { canInspect, outcome, vaultReady } from "../../packages/field";
 import { zone, near } from "../../packages/ship";
@@ -16,7 +20,7 @@ import {
 import { send, adjust, now } from "./net";
 import { click } from "./audio";
 import { Clipboard } from "./Clipboard";
-import { control } from "./controls";
+import { target } from "./controls";
 import { Voice } from "./Voice";
 export const DeckScene = lazy(() => import("./Deck"));
 export function Briefing({ d }: { d: Deck }) {
@@ -31,13 +35,29 @@ export function Briefing({ d }: { d: Deck }) {
           ? "You’re on the bridge. Your partner is working below you. You control the ship’s power and emergency fan."
           : "You’re in Engineering. The emergency bell can reach your partner on the bridge even if the intercom fails."}
       </p>
-      <small>Drag to look　·　WASD move　·　Scroll over dials</small>
-      <small>J field diary　·　Tab checklist　·　F lamp　·　C crouch</small>
+      <small>
+        Drag to look · {["KeyW", "KeyA", "KeyS", "KeyD"].map(keyLabel).join("")}{" "}
+        move · Scroll over dials
+      </small>
+      <small>
+        {keyLabel("KeyJ")} diary · {keyLabel("Tab")} checklist ·{" "}
+        {keyLabel("KeyF")} lamp · {keyLabel("KeyC")} crouch
+      </small>
     </aside>
   );
 }
 
-function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
+function Chart({
+  exit,
+  waiting,
+  g,
+  d,
+}: {
+  exit: () => void;
+  waiting: boolean;
+  g: Game;
+  d: Deck;
+}) {
   return (
     <div className="chart">
       <svg
@@ -128,10 +148,16 @@ function Chart({ exit, waiting }: { exit: () => void; waiting: boolean }) {
         They surveyed both sides of the Wall eleven years ago. Why send us to
         take the same samples?
       </div>
-      <button className="bare" onClick={exit}>
-        {waiting
-          ? "Waiting for partner…"
-          : "Unseal the door • Meet in midship →"}
+      <small>
+        Moon {pad(star(g, false))} · Sun {pad(star(g, true))}　/　Maren{" "}
+        {g.board.A ? "✓" : "reading"}　Ellis {g.board.B ? "✓" : "reading"}
+      </small>
+      <button className="bare" disabled={waiting} onClick={exit}>
+        {g.shared
+          ? "Close chart"
+          : waiting
+            ? "Waiting for " + names[other(d)]
+            : "Sign chart · meet at midship →"}
       </button>
     </div>
   );
@@ -176,17 +202,17 @@ function Scope({
         e.target instanceof HTMLInputElement
       )
         return;
-      if (e.code === "Space") {
+      if (codeFor(e) === "Space") {
         e.preventDefault();
         sight();
       }
-      if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
-        held = (e.code === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 3);
+      if (codeFor(e) === "ArrowLeft" || codeFor(e) === "ArrowRight") {
+        held = (codeFor(e) === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 3);
         steer(held);
       }
     }
     function stop(e: KeyboardEvent) {
-      if (e.code.startsWith("Arrow")) held = 0;
+      if (codeFor(e).startsWith("Arrow")) held = 0;
     }
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", stop);
@@ -244,10 +270,19 @@ function Scope({
           ? "TARGET NOT CENTERED"
           : g.sun && g.moon
             ? "Both saved • Maren must confirm on bridge"
-            : direction + "   /   ← → Turn   ·   Shift Fine   ·   Space Mark"}
+            : direction +
+              " / " +
+              keyLabel("ArrowLeft") +
+              " " +
+              keyLabel("ArrowRight") +
+              " turn · " +
+              keyLabel("ShiftLeft") +
+              " fine · " +
+              keyLabel("Space") +
+              " mark"}
       </div>
       <button className="bare" onClick={close}>
-        R　Lower scope
+        {keyLabel("KeyR")} Lower scope
       </button>
     </div>
   );
@@ -275,18 +310,51 @@ export function Watch({
   const [page, open] = useState(-2),
     [transmit, radio] = useState(false);
   const book = page !== -2;
+  const { offline, feedback, connection } = useWire();
+  const [stage, progress] = useState("Reading deck plans"),
+    [prepared, preparedSet] = useState(false),
+    [distance, range] = useState(0);
+  const [practice, learn] = useState<string[]>([]);
+  function practiced(key: string) {
+    if (!practice.includes(key))
+      learn((old) => (old.includes(key) ? old : [...old, key]));
+  }
+  const loading = offline || !prepared || !readyToMove(g) || !!g.suspended;
   useEffect(() => {
-    if (!book && !transmit) return;
+    if (!offline && prepared && !g.loaded[d]) send("loaded");
+  }, [prepared, offline, connection, g.loaded[d], d]);
+  useEffect(() => {
+    if (!feedback || feedback.failed || feedback.until < now()) return;
+    if (feedback.op === "inspect") open(feedback.value!);
+    if (feedback.op === "lamp") practiced("lamp");
+  }, [feedback?.id]);
+  const [recap, review] = useState(false);
+  const [flash, dismiss] = useState(0);
+  useEffect(() => {
+    function quiet() {
+      dismiss(g.beam);
+    }
+    window.addEventListener("pointerdown", quiet);
+    window.addEventListener("keydown", quiet);
+    return () => {
+      window.removeEventListener("pointerdown", quiet);
+      window.removeEventListener("keydown", quiet);
+    };
+  }, [g.beam]);
+
+  useEffect(() => {
+    if (!book && !transmit && !recap) return;
     function close(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.stopImmediatePropagation();
+        review(false);
         open(-2);
         radio(false);
       }
     }
     window.addEventListener("keydown", close, true);
     return () => window.removeEventListener("keydown", close, true);
-  }, [book, transmit]);
+  }, [book, transmit, recap]);
   useEffect(() => {
     open(-2);
     radio(false);
@@ -295,7 +363,7 @@ export function Watch({
   const [scope, R] = useState(false),
     [chat, C] = useState(false),
     [hover, O] = useState(""),
-    [toast, N] = useState({ msg: "", until: 0 }),
+    [toast, N] = useState({ msg: "", at: 0, until: 0 }),
     [reading, read] = useState(false);
   useEffect(() => {
     if (g.fix) {
@@ -303,7 +371,7 @@ export function Watch({
       read(false);
     }
   }, [g.fix]);
-  const chart = !!g.chart && t >= g.chart && !g.shared;
+  const chart = recap || (!!g.chart && t >= g.chart && !g.shared);
   const live = useRef({
     duct: g.duct,
 
@@ -311,126 +379,89 @@ export function Watch({
   });
   if (t - live.current.time > 600) live.current = { duct: g.duct, time: 0 };
   function say(msg: string, ms = 2900) {
-    N({ msg, until: now() + ms });
+    N({ msg, at: now(), until: now() + ms });
   }
   function use(id: string, step?: number) {
-    if (intro || modal || chart) return;
-
-    if (id.startsWith("file")) {
-      const i = Number(id.slice(4));
-      if (i > 0 && i < 4 && !g.comms)
-        return say("Security seal • needs intercom reset");
-      if (i === 8 && !vaultReady(g))
-        return say(
-          "Both shelter signals are needed • Check the first post on each shore",
-        );
-      if (!canInspect(g, d, i)) return say("Move closer to read the file");
-      adjust("inspect", i);
-      open(i);
-      click();
-      return;
+    if (loading || intro || modal || chart) return;
+    const { op, n, reason } = target(
+      g,
+      d,
+      now(),
+      id,
+      id === hover ? distance : 0,
+    );
+    if (!id || reason) {
+      adjust("attempt", !id ? 2 : reason.startsWith("Move closer") ? 0 : 1);
+      return say(reason || "Aim at a control within 3.15 m", 1850);
     }
-    if (id === "mast") {
-      radio(true);
-      return;
+    practiced("use");
+    click();
+    if (id === "mast") return radio(true);
+    if (id === "note") return read(!reading);
+    if (id === "scope") return R(true);
+    if (op === "inspect" && n === 8) return open(9);
+    if (op === "inspect" || op === "steer" || op === "pump")
+      return adjust(op, n);
+    if (op === "duct") {
+      const l = live.current;
+      l.duct = ((l.duct + (step ?? 1) + 39) % 4) + 1;
+      l.time = now();
+      return adjust(op, l.duct);
     }
-    if (id === "log") send("log");
-    if (id === "log")
-      return say(
-        "23:38  /  Directorate-6 pushed a remote door lock. Breach 04. — Jonas",
-        6400,
-      );
-    if (id === "card") {
-      send("card");
-      return say(
-        "Maren — If they sent you south again, they already chose what they’re willing to lose. Check my locker. Don’t let them separate you. — Jonas",
+    if (op === "knock" && step !== undefined) return;
+    send(op);
+    if (op === "log")
+      say(
+        "23:38 / Remote door lock queued. Wet prints by the switch. I’m staying. — Jonas",
         6500,
       );
-    }
-    if (id === "check") {
-      send("check");
-      return;
-    }
-
-    if (id.startsWith("hatch")) {
-      send("hatch");
-      return;
-    }
-    if (g.shared) {
-      if (id.startsWith("tank")) adjust("pump", Number(id.at(-1)));
-      else if (id.startsWith("lane")) adjust("steer", Number(id.at(-1)));
-      else if (
-        id === "radio" ||
-        id === "light" ||
-        id === "report" ||
-        id === "drift" ||
-        id === "beam" ||
-        id === "scan"
-      )
-        send(id);
-      click();
-      return;
-    }
-    if (id === "confirm") {
-      if (g.sun && g.moon && !b) send("confirm");
-      else say("Waiting for the two mast sightings");
-      return;
-    }
-    if (id === "note") {
-      if (!g.comms) return say("Sky log • no signal");
-      read(!reading);
-      return;
-    }
-    if (!g.wake || g.fix) return;
-    if (id === "scope" && nav && b) {
-      R(true);
-      return;
-    }
-    const l = live.current;
-    if (nav && !b && (id === "gyro" || id === "screen")) {
-      read(!reading);
-      return;
-    }
-    if ((id === "knock" || (b && id === "duct")) && !g.fan) {
-      if (step === undefined) send("knock");
-      return;
-    } else if (id === "duct" && !g.fan) {
-      l.duct = (wrap(l.duct + (step ?? 1) - 1) % 4) + 1;
-      adjust("duct", l.duct);
-    } else if (id === "transfer" && !g.fan) send("transfer");
-    else if (id === "festive" || id === "heating" || id === "resetLine")
-      send(id);
-    else return;
-    l.time = now();
-    click();
+    if (op === "card")
+      say(
+        "Maren — They already chose what they’re willing to lose. Check my locker. Don’t let them separate you. — Jonas",
+        6500,
+      );
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
         modal ||
+        loading ||
         intro ||
         e.target instanceof HTMLInputElement ||
         e.ctrlKey ||
         e.metaKey
       )
         return;
-      if (e.repeat && !["ArrowLeft", "ArrowRight"].includes(e.code)) return;
+      if (e.repeat && !["ArrowLeft", "ArrowRight"].includes(codeFor(e))) return;
 
-      if (e.code === "KeyJ" && !scope && !chart) {
+      if (codeFor(e) === "KeyJ" && !scope && !chart) {
+        practiced("diary");
         open(book ? -2 : -1);
         radio(false);
         return;
       }
-      if (book || transmit) return;
-      if (e.code === "KeyF") send("lamp");
-      if (g.shared && e.code === "Space") send(g.outside[d] ? "decoy" : "wave");
-      if (e.code === "KeyR" && b && nav && !g.fix && near(g, d, -3.62, 22.52))
-        R(!scope);
-      if (e.code === "Enter" && g.comms) {
+      if (
+        (!book || page === 9) &&
+        !transmit &&
+        codeFor(e) === "Enter" &&
+        g.comms
+      ) {
         e.preventDefault();
         C(true);
+        return;
       }
-      if (e.code === "Space" && g.wake && !g.fan) {
+      if (book || transmit || chart) return;
+      if (codeFor(e) === "KeyF") send("lamp");
+      if (g.shared && codeFor(e) === "Space")
+        send(g.outside[d] ? "decoy" : "wave");
+      if (codeFor(e) === "KeyR") {
+        if (scope) R(false);
+        else if (!near(g, d, -3.62, 22.52, 3.15))
+          say("Move closer to the mast scope in Engineering");
+        else use("scope");
+      }
+
+      if (codeFor(e) === "Space" && g.wake && !g.fan) {
         e.preventDefault();
         send("knock");
       }
@@ -439,7 +470,7 @@ export function Watch({
     return () => window.removeEventListener("keydown", key);
   });
   const msg = g.chat.at(-1),
-    ended = !!g.end && t >= g.end + 5000;
+    ended = !!g.end && t >= g.end + END_MS;
   if (ended)
     return (
       <main className="titleEnd">
@@ -468,21 +499,23 @@ export function Watch({
         <button onClick={exit}>Leave expedition</button>
       </main>
     );
-  const cap = hover.startsWith("file")
-    ? !g.comms && ["file1", "file2", "file3"].includes(hover)
-      ? "Security seal • offline"
-      : "[E] Examine • " + files[Number(hover.slice(4))][1]
-    : hover === "mast"
-      ? "[E] Open the shortwave radio"
-      : control(g, d, t, hover);
+  const cap = target(g, d, t, hover, distance).tip;
   const notice =
-    toast.until > t
-      ? toast.msg
-      : t - g.trip < 2000 && !g.fan
-        ? !g.power
-          ? "Fan needs 70 kW • cut both breakers"
-          : "Vent doesn’t match the bell"
+    feedback &&
+    feedback.until > t &&
+    feedback.message &&
+    feedback.until - 2600 >= toast.at
+      ? (feedback.failed ? "" : "✓ ") + feedback.message
+      : toast.until > t
+        ? toast.msg
         : "";
+  const tips: Record<string, string> = {
+    move: ["KeyW", "KeyA", "KeyS", "KeyD"].map(keyLabel).join("") + " walk",
+    look: "Drag to look",
+    lamp: keyLabel("KeyF") + " lamp",
+    diary: keyLabel("KeyJ") + " diary",
+    use: keyLabel("KeyE") + " / click",
+  };
   return (
     <main className="play">
       <div
@@ -495,6 +528,7 @@ export function Watch({
         <Suspense fallback={null}>
           <DeckScene
             paused={
+              loading ||
               book ||
               transmit ||
               g.end > 0 ||
@@ -507,24 +541,75 @@ export function Watch({
             }
             reduced={reduced}
             onUse={use}
-            hover={O}
+            hover={(id, dist = 0) => {
+              O(id);
+              range(Math.round(dist * 10) / 10);
+            }}
+            stage={progress}
+            onReady={() => preparedSet(true)}
+            practice={practiced}
           />
         </Suspense>
       </div>
       <div className="glass" />
-      <Story g={g} d={d} t={t} />
+      {!loading && <Story g={g} d={d} t={t} />}
+      {loading && (
+        <section className="loading" aria-live="polite">
+          <article>
+            <small>EREBUS–6　/　{g.code}</small>
+            <h2>
+              {offline
+                ? "Reconnecting…"
+                : !prepared
+                  ? stage
+                  : !g.loaded[d]
+                    ? "Confirming deck"
+                    : "Waiting for " + names[other(d)]}
+            </h2>
+            {(["A", "B"] as const).map((seat) => (
+              <p key={seat}>
+                {names[seat]}　·　{seat === "A" ? "Bridge" : "Engineering"}{" "}
+                <b>
+                  {!g.online[seat]
+                    ? "Offline"
+                    : g.loaded[seat] && (d !== seat || prepared)
+                      ? "✓ Ready"
+                      : "Preparing"}
+                </b>
+              </p>
+            ))}
+            <button className="bare" onClick={menu}>
+              Settings / leave
+            </button>
+          </article>
+        </section>
+      )}
+      {!loading && notice && !g.end && (
+        <div className="notice" role="status">
+          {notice}
+        </div>
+      )}
+      {!loading &&
+        !book &&
+        !transmit &&
+        !chart &&
+        !modal &&
+        g.beam !== flash &&
+        t - g.beam < 2400 && (
+          <div className="signalCue">↑ Forward windows · spotlight</div>
+        )}
       {intro && <div className="blackout" />}
-      {!!g.end && t - g.end > 4300 && <div className="cutBlack" />}
+      {!!g.end && t - g.end > END_MS - 620 && <div className="cutBlack" />}
       {!intro && !(g.end && t >= g.end) && (
         <>
           {scope && !g.fix && (
             <Scope g={g} reduced={reduced} close={() => R(false)} />
           )}
 
-          {!scope && !chart && (
+          {!scope && !chart && !book && !transmit && !modal && (
             <>
               {cap && <div className="controlTip">{cap}</div>}
-              {notice && <div className="notice">{notice}</div>}
+
               {reading && (
                 <button className="pencil" onClick={() => read(false)}>
                   Jonas • Survey 03　 ×<br />
@@ -534,7 +619,26 @@ export function Watch({
                 </button>
               )}
               <div className="moves">
-                J diary · F lamp · WASD walk · Drag look · E use
+                {!g.wake && !g.checked[d]
+                  ? Object.entries(tips).map(([k, v]) => (
+                      <span
+                        key={k}
+                        className={practice.includes(k) ? "done" : ""}
+                      >
+                        {v}
+                      </span>
+                    ))
+                  : keyLabel("KeyJ") +
+                    " diary · " +
+                    keyLabel("KeyF") +
+                    " lamp · " +
+                    keyLabel("KeyE") +
+                    " use"}
+                {!!g.shared && (
+                  <button className="bare" onClick={() => review(true)}>
+                    Chart
+                  </button>
+                )}
               </div>
             </>
           )}
@@ -547,10 +651,18 @@ export function Watch({
           </button>
           {g.comms > 0 && (
             <>
-              <Voice paused={modal || chat} />
-              {b && g.radio > 0 && g.callText && (
+              <Voice paused={loading || modal || chat} />
+              {b && g.radio > 0 && g.callText && t - g.radio < 5600 && (
                 <div className="radioCall">MAREN　/　{g.callText}</div>
               )}
+              {g.balance === 1 &&
+                g.sealed &&
+                !g.radio &&
+                t - g.balanceAt < 7400 && (
+                  <div className="radioCall">
+                    OPEN MIC　/　“Maren, open…”　·　No one has keyed the line.
+                  </div>
+                )}
               {msg && t - msg.time < 8000 && (
                 <div className="line">
                   {msg.deck}　/　{b ? (msg.heard ?? msg.text) : msg.text}
@@ -580,22 +692,42 @@ export function Watch({
               )}
             </>
           )}
-          {chart && <Chart exit={() => send("board")} waiting={g.board[d]} />}
+          {chart && (
+            <Chart
+              g={g}
+              d={d}
+              exit={() => (recap ? review(false) : send("board"))}
+              waiting={!recap && g.board[d]}
+            />
+          )}
         </>
       )}
-      {!intro && !chart && !(g.end && t >= g.end) && (
+      {!loading && !intro && !chart && !(g.end && t >= g.end) && (
         <>
-          {!book && !transmit && <Clipboard g={g} d={d} t={t} modal={modal} />}
-          {!!g.outside[d] && (
+          {!book && !transmit && !scope && (
+            <Clipboard g={g} d={d} t={t} modal={modal} />
+          )}
+          {!!g.outside[d] && !book && (
             <FieldHUD
               g={g}
               d={d}
               t={t}
               transmit={transmit}
+              reduced={reduced}
               close={() => radio(false)}
             />
           )}
-          {book && <Journal g={g} d={d} page={page} open={open} />}
+          {page === 9 ? (
+            <Observatory
+              g={g}
+              d={d}
+              t={t}
+              close={() => open(-2)}
+              read={() => open(8)}
+            />
+          ) : (
+            book && <Journal g={g} d={d} page={page} open={open} />
+          )}
         </>
       )}{" "}
     </main>
