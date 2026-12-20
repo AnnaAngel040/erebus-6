@@ -19,11 +19,23 @@ let ws: WebSocket | undefined,
   retry = 0,
   latest = 0;
 export const now = () => Date.now() + delta;
-export function position(pose: number[]) {
-  if (ws?.readyState === 1) ws.send(JSON.stringify({ op: "pose", pose }));
+export function position(pose: number[], mode = 0) {
+  if (ws?.readyState === 1)
+    ws.send(JSON.stringify({ op: "pose", pose, value: mode }));
 }
 export function send(op: Op, message?: string) {
   if (ws?.readyState === 1) ws.send(JSON.stringify({ op, message }));
+}
+export function adjust(op: Op, value: number) {
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ op, value }));
+}
+export function transmit(audio: string) {
+  if (
+    ws?.readyState === 1 &&
+    ws.bufferedAmount < 16000 &&
+    useWire.getState().game?.comms
+  )
+    ws.send(JSON.stringify({ op: "voice", audio }));
 }
 export function connect(op: "host" | "join" | "resume", code?: string) {
   const data =
@@ -43,11 +55,15 @@ export function connect(op: "host" | "join" | "resume", code?: string) {
   const timer = setInterval(() => {
     if (Date.now() - latest > 14000) s.close();
     else if (ws === s && useWire.getState().game) send("tick");
-  }, 2000);
+  }, 850);
   s.onopen = () => s.send(JSON.stringify({ ...data, op }));
   s.onmessage = (e) => {
     if (ws !== s) return;
-    const { game, deck, now: clock, error } = JSON.parse(e.data);
+    const { game, deck, now: clock, error, voice } = JSON.parse(e.data);
+    if (voice) {
+      window.dispatchEvent(new CustomEvent("intercom", { detail: voice }));
+      return;
+    }
     if (error) {
       ws = undefined;
       s.close();
@@ -80,7 +96,7 @@ export function connect(op: "host" | "join" | "resume", code?: string) {
     } else
       update({
         busy: false,
-        error: "No carrier. Check the server connection.",
+        error: "Connection lost. Check your network.",
       });
   };
 }

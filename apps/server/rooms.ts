@@ -1,3 +1,4 @@
+import { bot } from "./solo";
 import { randomInt } from "node:crypto";
 import {
   initial,
@@ -26,6 +27,7 @@ export function apply(r: Room, id: string, a: Action, t: number) {
   const d: Deck = r.peers.A === id ? "A" : "B";
   if (a.op === "host" || a.op === "join" || a.op === "resume") {
     const seat = a.op === "host" ? "A" : a.op === "join" ? "B" : a.deck!;
+    if (seat === "B" && g.solo) throw Error("Solo expedition");
     if (!seat || !a.token || a.token === r.keys[seat === "A" ? "B" : "A"])
       throw Error("Invalid crew ID");
     if (a.op === "resume" ? r.keys[seat] !== a.token : !!r.keys[seat])
@@ -33,6 +35,7 @@ export function apply(r: Room, id: string, a: Action, t: number) {
     r.keys[seat] = a.token;
     r.peers[seat] = id;
     g.online[seat] = true;
+    g.ready[seat] = true;
     g.lost[seat] = 0;
     g.rev++;
     return seat;
@@ -50,8 +53,14 @@ export function apply(r: Room, id: string, a: Action, t: number) {
   } else {
     advance(g, t);
     act(g, d, a, t);
+    if (g.solo && g.start) bot(g, t);
     advance(g, t);
   }
   if (before !== JSON.stringify(g)) g.rev++;
   return d;
+}
+
+export function voicePeer(r: Room, id: string) {
+  if (!r.game.comms) return "";
+  return id === r.peers.A ? r.peers.B : id === r.peers.B ? r.peers.A : "";
 }

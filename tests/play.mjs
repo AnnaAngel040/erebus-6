@@ -7,10 +7,14 @@ const browser = await chromium.launch({
   headless: true,
   args: [
     "--enable-unsafe-swiftshader",
+    "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream",
     "--disable-background-timer-throttling",
   ],
 });
 try {
+  let state,
+    received = 0;
   const page = async () => {
     const p = await browser.newPage({ viewport: { width: 1024, height: 640 } });
     p.on("pageerror", (e) => console.error("pageerror", e.message));
@@ -18,9 +22,16 @@ try {
       if (m.type() === "error") console.error(m.text());
     });
     p.on("websocket", (s) =>
+      s.on("framereceived", (f) => {
+        const m = JSON.parse(f.payload);
+        if (m.game) state = m.game;
+        if (m.voice) received++;
+      }),
+    );
+    p.on("websocket", (s) =>
       s.on("framesent", (f) => {
         const a = JSON.parse(f.payload);
-        if (a.op !== "tick") console.log(a.op);
+        if (!["tick", "pose", "voice"].includes(a.op)) console.log(a.op);
       }),
     );
     return p;
@@ -51,55 +62,144 @@ try {
   await a.getByText("I'm ready").click();
   await b.getByText("I'm ready").click();
   await a.getByText("Begin expedition").click();
-  await b.waitForTimeout(7000);
-  await a.keyboard.press("v");
-  await b.keyboard.press("v");
-  await a.waitForTimeout(1400);
-  await a.locator(".monitor canvas").waitFor();
-  await b.locator(".monitor canvas").waitFor();
-  await snap(a, "warm");
-  await snap(b, "down");
+
+  const sleep = (n) => a.waitForTimeout(n);
+  const wait = async (p, label, limit = 18000) => {
+    const end = Date.now() + limit;
+    while (!p()) {
+      await sleep(120);
+      if (Date.now() > end) {
+        await snap(a, "failA");
+        await snap(b, "failB");
+        throw Error(label + " at " + JSON.stringify(state?.pose));
+      }
+    }
+  };
+
+  // Use actual keyboard movement, with server poses as the feedback signal.
+  async function walk(p, axis, target, margin = 0.21) {
+    const d = p === a ? "A" : "B",
+      read = () => state.pose[d][axis];
+    for (let i = 0; i < 10; i++) {
+      const diff = target - read(),
+        sign = Math.sign(diff);
+      if (state.met || Math.abs(diff) <= margin) return;
+      const key = axis ? (sign > 0 ? "s" : "w") : sign > 0 ? "d" : "a";
+      if (Math.abs(diff) < 1) await p.keyboard.down("c");
+      if (Math.abs(diff) > 4) await p.keyboard.down("Shift");
+      await p.keyboard.down(key);
+      try {
+        await wait(
+          () => state.met || sign * (target - read()) <= margin,
+          "walking " + d + " " + target,
+          39000,
+        );
+      } finally {
+        await p.keyboard.up(key);
+        await p.keyboard.up("c");
+        await p.keyboard.up("Shift");
+      }
+      await sleep(410);
+    }
+    throw Error("Missed " + d + " " + target + " at " + state.pose[d]);
+  }
+  const pair = async (f) => Promise.all([f(a, true), f(b, false)]);
+  const tap = async (p, x, y, z, dx = 0) => {
+    const [px, pz, yaw] = state.pose[p === a ? "A" : "B"];
+    const l = (x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw),
+      dz = -(z - pz) * Math.cos(yaw) - (x - px) * Math.sin(yaw);
+    const sx =
+      512 +
+      (532 * l) /
+        (dz * Math.cos(state.wake ? 0.276 : 0.11) +
+          (1.53 - y) * Math.sin(state.wake ? 0.276 : 0.11));
+    const sy =
+      320 +
+      532 * Math.tan(Math.atan2(1.53 - y, dz) - (state.wake ? 0.276 : 0.11));
+    await p.mouse.move(Math.round(sx), Math.round(sy));
+    await sleep(120);
+    console.log(
+      p === a ? "A" : "B",
+      Math.round(sx),
+      Math.round(sy),
+      await p.locator(".controlTip").allTextContents(),
+    );
+    if (dx) {
+      await p.mouse.down();
+      await p.mouse.move(Math.round(sx) + dx, Math.round(sy));
+      await p.mouse.up();
+    } else await p.mouse.click(sx, sy);
+    await sleep(240);
+  };
+  for (let k = 0; k < 5; k++) {
+    await pair((p) => p.locator(".reel button").waitFor());
+    await sleep(640);
+    if (k === 2) await pair((p, A) => snap(p, A ? "maren-reel" : "ellis-reel"));
+    await pair((p) => p.locator(".reel button").click());
+    await wait(
+      () => state.slides.A === k + 1 && state.slides.B === k + 1,
+      "frames",
+    );
+  }
+  await sleep(5100);
+  await snap(a, "bridge");
+  await snap(b, "engine");
+  await Promise.all([walk(a, 1, 1), walk(b, 1, 24.1)]);
+  await Promise.all([walk(a, 0, -1.5), walk(b, 0, -2)]);
+  await tap(a, -1.074, 1.43, -0.5);
+  await tap(b, -1.574, 1.43, 22.71);
+  await wait(() => state.checked.A && state.checked.B, "sample");
+  await wait(() => state.wake, "watch", 36000);
+  await sleep(5400);
+  await snap(b, "floor");
   await b.keyboard.press("Space");
-  await a.getByText(/Your partner knocked/).waitFor();
-  await a.keyboard.press("Space");
-  await b.keyboard.press("h");
-  await b.locator(".help").waitFor();
-  await b.keyboard.press("Escape");
-  await a.waitForTimeout(4800);
-  await snap(a, "alert");
-  for (const [x, y] of [
-    [435, 342],
-    [587, 342],
-    [435, 445],
-  ]) {
-    await a.mouse.click(x, y);
-    await a.waitForTimeout(600);
+  await sleep(2200);
+  for (let i = 0; i < state.trunk; i++) await tap(a, -2.03, 1.045, -0.5);
+  await tap(a, -1.452, 0.597, -0.452);
+  await tap(a, -1.11, 0.597, -0.452);
+  await tap(a, -1.768, 1.045, -0.5);
+  await wait(() => state.awake, "fan");
+  await sleep(880);
+  await tap(b, -1.806, 0.597, 22.758);
+  await wait(() => state.comms, "reset");
+  await a.keyboard.down("t");
+  await sleep(1800);
+  await a.keyboard.up("t");
+  if (!received) throw Error("No mic");
+  await walk(b, 0, -3.52);
+  await snap(b, "shaft");
+  await b.keyboard.press("r");
+  await b.locator(".scope").waitFor({ timeout: 4200 });
+  async function sight(target) {
+    let n = target - state.azimuth;
+    while (n) {
+      const turn = Math.sign(n) * Math.min(87, Math.abs(n));
+      await b.mouse.move(500, 330);
+      await b.mouse.down();
+      await b.mouse.move(500 - turn * 4, 330);
+      await b.mouse.up();
+      await sleep(350);
+      n -= turn;
+    }
+    await b.keyboard.press("Space");
+    await sleep(420);
   }
-  for (let i = 0; i < 3; i++) {
-    await a.mouse.click(589, 445);
-    await a.waitForTimeout(3400);
-  }
-  await a.waitForTimeout(4400);
-  await snap(a, "cold");
-  await snap(b, "awake");
-  await b.mouse.move(512, 377);
-  await b.mouse.down();
-  await b.waitForTimeout(6600);
-  await b.mouse.up();
-  await a.locator("#chat").fill("Signal check", { timeout: 5000 });
-  await a.keyboard.press("Enter");
-  await b.getByText("A ▸ Signal check").waitFor({ timeout: 6000 });
-  console.log("intercom ok");
-  await b.reload();
-  await b.getByText("A ▸ Signal check").waitFor();
-  await snap(b, "radio");
-  await b.getByRole("button", { name: /I’m here/ }).click();
-  await a.getByText("GPS ERROR").waitFor();
-  await snap(a, "gps");
-  await Promise.all(
-    [a, b].map((p) => p.getByText("Night watch complete").waitFor()),
-  );
-  console.log("Both players completed");
+  await sight(state.axis + 180 - state.offset);
+  await snap(b, "lunar");
+  await sight(state.axis + state.offset);
+  await wait(() => state.sun && state.moon, "marks");
+  await walk(a, 0, 0);
+  await tap(a, -0.28, 1.3, -0.56);
+  await wait(() => state.fix, "confirm");
+  await pair((p) => p.locator(".chart button").click());
+  await wait(() => state.shared, "door");
+
+  await sleep(800);
+  await pair((p) => walk(p, 0, 0, 0.34));
+  await pair((p, A) => walk(p, 1, A ? 11.96 : 14.06, 0.48));
+  await wait(() => state.met, "meet");
+  await snap(a, "meeting");
+  console.log("Two browsers reached midship. Voice frames received", received);
 } finally {
   await browser.close();
 }

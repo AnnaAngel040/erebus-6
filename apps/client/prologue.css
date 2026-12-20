@@ -1,0 +1,274 @@
+.reel {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: fixed;
+  inset: 0;
+  background: #050807;
+  color: #e1dbc8;
+  isolation: isolate;
+  overflow: hidden;
+  font: 14px "IBM Plex Mono";
+}
+.reel .plate,
+.reel .fuzz,
+.reel:after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.reel .plate {
+  background: center/cover;
+  animation: drift 22s ease-out forwards;
+  filter: saturate(0.64) brightness(0.74);
+}
+.reel.s0 .plate {
+  filter: grayscale(1) contrast(1.45) brightness(0.76);
+  transform: rotate(5deg);
+}
+.reel.s1 .plate:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle, #fffffcaa 0.55px, transparent 1.1px) 0 0/79px 59px,
+    radial-gradient(circle, #fff8 0.6px, transparent 1.6px) 0 0/41px 65px;
+  animation: sleet 1.2s linear infinite;
+}
+@keyframes sleet {
+  to {
+    background-position:
+      158px 59px,
+      82px 65px;
+  }
+}
+.reel:after {
+  content: "";
+  background:
+    linear-gradient(90deg, #050706e8, transparent 82%),
+    radial-gradient(ellipse, #0000 20%, #000b);
+  border-block: 6vh solid #050605;
+}
+.fuzz {
+  z-index: 2;
+  opacity: 0.19;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='145' height='153'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.74' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: weave 0.34s steps(4) infinite;
+}
+@keyframes weave {
+  to {
+    background-position: 91px -101px;
+  }
+}
+@keyframes drift {
+  from {
+    transform: scale(1.14) translateX(2%);
+  }
+  to {
+    transform: scale(1.04) translateX(-1%);
+  }
+}
+.reelcopy {
+  position: absolute;
+  left: 8vw;
+  width: 44vw;
+  bottom: 21vh;
+  max-height: 69vh;
+  overflow: auto;
+  z-index: 3;
+  text-shadow: 1px 1px 5px #000;
+}
+.reelcopy small,
+.reelcopy b {
+  letter-spacing: 0.14em;
+  color: #e4b579;
+  font: 12px "IBM Plex Mono";
+  text-transform: uppercase;
+}
+.reelcopy h1 {
+  font: normal clamp(32px, 4.7vw, 85px)/1.03 Georgia;
+  margin: 2vh 0 4vh;
+  letter-spacing: -0.04em;
+}
+.reellines p {
+  font: clamp(15px, 1.4vw, 24px)/1.42 Georgia;
+  margin: 0.65em 0;
+  color: #cdcac1;
+}
+.reellines p.lit {
+  color: white;
+}
+.reellines p.lit b {
+  color: #ffe5ae;
+}
+.reel footer {
+  position: absolute;
+  z-index: 4;
+  left: 8vw;
+  right: 7vw;
+  bottom: 8vh;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff9;
+}
+.reel footer button {
+  font: 14px "IBM Plex Mono";
+  border: 1px solid #c3aa7e;
+  background: #111510cc;
+  padding: 14px 22px;
+  color: #ffe8c0;
+}
+.reel footer button:hover {
+  background: #352f25;
+}
+.sector,
+.orders,
+.device,
+.photo {
+  position: absolute;
+  z-index: 1;
+  right: 8vw;
+  top: 47%;
+  width: min(35vw, 61vh);
+  transform: translateY(-50%) rotate(5deg);
+  box-shadow: 0 14px 36px #000b;
+}
+.sector {
+  filter: sepia(0.3);
+  border-radius: 50%;
+  opacity: 0.86;
+  transform: translateY(-50%) rotate(-12deg);
+}
+.inkout {
+  stroke-dasharray: 1320;
+  animation: blot 7s linear both;
+}
+@keyframes blot {
+  from {
+    stroke-dashoffset: 1320;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.orders,
+.photo {
+  box-sizing: border-box;
+  color: #302e22;
+  background: linear-gradient(
+    82deg,
+    #c6b9a2,
+    #e1d3b4 45%,
+    #cbbda0 53%,
+    #dfceb3
+  );
+  padding: 3vw;
+  line-height: 1.9;
+}
+.orders.card {
+  font: italic clamp(15px, 1.85vw, 33px)/1.45 Georgia;
+  border: 10px double #613e35;
+}
+.orders div {
+  margin: 1.4em -1em -1em 0;
+  transform: rotate(-4deg);
+  background: #c4bba6;
+  padding: 1em;
+  animation: uncover 4s ease both;
+  box-shadow: 1px 1px 6px #27241966;
+}
+@keyframes uncover {
+  0%,
+  45% {
+    opacity: 0;
+    transform: translateY(15%) rotate(12deg);
+  }
+}
+.orders s {
+  display: block;
+  height: 0.73em;
+  background: #13140f;
+  margin: 0.54em auto;
+}
+.orders strong,
+.device strong {
+  color: #892f18;
+  display: block;
+}
+.device {
+  background:
+    radial-gradient(ellipse at 17% 20%, #f5f0c793, transparent 9%),
+    linear-gradient(120deg, #494e45, #161b19);
+  border: 7px ridge #454437;
+  padding: 3vw;
+  color: #e3d0a7;
+  box-sizing: border-box;
+  letter-spacing: 0.12em;
+  line-height: 2.5;
+}
+.device strong {
+  background: #c4a56c;
+  color: #231917;
+  padding: 0 0.51em;
+}
+.device em {
+  color: #f0ab59;
+}
+.device i {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, #cff3 0.75px, transparent 2px)
+    0 0/37px 19px;
+}
+.photo {
+  width: 27vw;
+  right: 13vw;
+  text-align: center;
+  padding: 1vw;
+  font: italic 1.4vw/2 Georgia;
+}
+.photo:before,
+.card:before {
+  content: "";
+  position: absolute;
+  left: 33%;
+  top: -6%;
+  width: 36%;
+  height: 13%;
+  background: #d5c098b2;
+  transform: rotate(-11deg);
+}
+.reel.still *,
+.reel.still .plate:after {
+  animation: none !important;
+}
+@media (max-width: 700px) {
+  .reelcopy {
+    width: 80%;
+    max-height: 51vh;
+    bottom: 19vh;
+  }
+  .orders,
+  .device,
+  .photo,
+  .sector {
+    top: 15%;
+    right: 5vw;
+    max-height: 24vh;
+    width: 48vw;
+    font-size: 11px;
+  }
+  .orders.card {
+    font-size: 13px;
+  }
+  .photo {
+    width: 29vw;
+  }
+  .reelcopy h1 {
+    margin: 1vh 0;
+  }
+  .reellines p {
+    font-size: 14px;
+  }
+}
