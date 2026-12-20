@@ -169,7 +169,7 @@ function App() {
                       connect("host");
                     }}
                   >
-                    Host expedition <b>＋</b>
+                    Multiplayer expedition <b>＋</b>
                   </button>
                   <button
                     disabled={busy}
@@ -178,9 +178,12 @@ function App() {
                       J(true);
                     }}
                   >
-                    Join expedition <b>→</b>
+                    Join multiplayer room <b>→</b>
                   </button>
-                  <small>ONLINE CO-OP　 /　 TWO CREW</small>
+                  <button disabled={busy} onClick={() => { click(); connect("host"); }}>
+                    Single-player expedition <b>◎</b>
+                  </button>
+                  <small>Choose a mode to begin</small>
                 </section>
               ) : (
                 <form
@@ -219,7 +222,7 @@ function App() {
                 </div>
                 {!b && !g.online.B && (
                   <button onClick={() => send("solo")}>
-                    Solo • Ellis joins the watch
+                    Start single-player mode
                   </button>
                 )}
                 <div className="crew">
@@ -241,25 +244,13 @@ function App() {
                         : "ONLINE"
                       : "AWAITING CREW"}
                 </div>
-                {!g.ready[d] ? (
-                  <button
-                    className="primary"
-                    disabled={!ready}
-                    onClick={() => send("ready")}
-                  >
-                    {ready ? "I'm ready • Deck " + d : "Loading instruments…"}{" "}
-                    <b>→</b>
-                  </button>
-                ) : !b && g.ready.B && paired ? (
+                {!b && g.ready.A && (g.solo || (g.ready.B && paired)) ? (
                   <button className="primary" onClick={() => send("start")}>
                     Begin expedition <b>→</b>
                   </button>
                 ) : (
                   <div className="standby">
-                    ✓ You’re ready.{" "}
-                    {b && g.ready.A
-                      ? "Waiting for host to begin."
-                      : "Waiting for Deck " + other(d) + " to get ready."}
+                    ✓ {g.solo ? "Single-player mode selected." : paired ? "Both crew connected." : "Waiting for another player to join."}
                   </div>
                 )}
                 <button className="bare" onClick={exit}>

@@ -35,6 +35,7 @@ export function apply(r: Room, id: string, a: Action, t: number) {
     r.keys[seat] = a.token;
     r.peers[seat] = id;
     g.online[seat] = true;
+    g.ready[seat] = true;
     g.lost[seat] = 0;
     g.rev++;
     return seat;
